@@ -138,6 +138,7 @@ struct HomeView: View {
             }
         }
         #endif
+        .background(HomeWindowFinder())
         .onChange(of: appState.pendingOpen, initial: true) { _, urls in
             guard !urls.isEmpty else { return }
             appState.pendingOpen.removeAll()

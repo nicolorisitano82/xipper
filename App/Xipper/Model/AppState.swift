@@ -66,6 +66,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let services = ServiceProvider()
     private let notifications = NotificationRouter()
 
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        MainActor.assumeIsolated { BackgroundSession.launchedAt = Date() }
+    }
+
+    /// The Dock icon clicked while Xipper works in the background for the Finder: its window comes back.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        MainActor.assumeIsolated {
+            guard BackgroundSession.active else { return true }
+            BackgroundSession.end()
+            return false
+        }
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         EntryStaging.cleanUp()
         UNUserNotificationCenter.current().delegate = notifications

@@ -65,7 +65,14 @@ enum ExternalActionRunner {
                 if encrypted && saved == nil { AppState.shared.open([archive]) } else { MountCenter.shared.mount(archive, password: saved) }
             }
         }
-        NSApp.activate()
+        switch action {
+        case .compress, .extract, .test:
+            // Files next to the originals: done in the background (see BackgroundSession).
+            if BackgroundSession.begin() { NSApp.activate() }
+        case .open, .mount:
+            BackgroundSession.end()
+            NSApp.activate()
+        }
     }
 
     /// The default format, falling back to ZIP when it cannot hold several items or a folder.

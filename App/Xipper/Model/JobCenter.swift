@@ -344,6 +344,7 @@ final class JobCenter {
                 JobFeedback.announceEnd(of: job)
                 JobFeedback.notifyEnd(of: job)
                 if !job.blocked.isEmpty { BlockedEntriesWindow.show(job) }
+                BackgroundSession.jobEnded(JobCenter.shared.jobs)
             }
         }
     }
