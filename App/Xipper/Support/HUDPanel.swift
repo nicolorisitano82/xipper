@@ -6,6 +6,8 @@ import SwiftUI
 @MainActor
 enum HUDPanel {
     private static var panel: NSPanel?
+    /// The panel is on screen (no Xipper window open).
+    static var isShowing: Bool { panel?.isVisible ?? false }
 
     /// Shows or hides the panel according to the jobs and the open windows.
     static func update(_ jobs: [Job]) {

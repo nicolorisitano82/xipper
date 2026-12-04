@@ -253,6 +253,20 @@ final class JobCenter {
     }
     func clearFinished() { jobs.removeAll { !$0.isRunning } }
 
+    /// A job that ended well leaves the floating HUD (no Xipper window open, e.g. a Finder action)
+    /// after a few seconds, as a notification does; failures and jobs that need the user stay.
+    fileprivate func dismissLater(_ job: Job) {
+        switch job.state {
+        case .finished, .cancelled: break
+        default: return
+        }
+        guard job.blocked.isEmpty, !focused.contains(job.id) else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+            guard let self, HUDPanel.isShowing, self.jobs.contains(where: { $0.id == job.id }), !job.isRunning else { return }
+            self.remove(job)
+        }
+    }
+
     /// Re-runs a job that stopped for a password or a safety override.
     @discardableResult
     func retry(_ job: Job, password: String? = nil, ratioOverride: Double? = nil, remember: Bool = false, fromVault: Bool = false,
@@ -345,6 +359,7 @@ final class JobCenter {
                 JobFeedback.notifyEnd(of: job)
                 if !job.blocked.isEmpty { BlockedEntriesWindow.show(job) }
                 BackgroundSession.jobEnded(JobCenter.shared.jobs)
+                JobCenter.shared.dismissLater(job)
             }
         }
     }
