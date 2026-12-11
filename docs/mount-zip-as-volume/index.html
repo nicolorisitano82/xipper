@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mount a ZIP as a drive in the Mac Finder — Xipper</title>
+<meta name="description" content="Mount ZIP, 7z and other archives as volumes in the macOS Finder, edit files in place and save the changes when you eject. No kernel extension.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://nicolorisitano82.github.io/xipper/mount-zip-as-volume/">
+<link rel="alternate" hreflang="en" href="https://nicolorisitano82.github.io/xipper/mount-zip-as-volume/">
+<link rel="alternate" hreflang="it" href="https://nicolorisitano82.github.io/xipper/it/montare-zip-come-disco/">
+<link rel="alternate" hreflang="x-default" href="https://nicolorisitano82.github.io/xipper/mount-zip-as-volume/">
+<link rel="icon" type="image/png" sizes="32x32" href="https://nicolorisitano82.github.io/xipper/assets/favicon-32.png">
+<link rel="apple-touch-icon" href="https://nicolorisitano82.github.io/xipper/assets/apple-touch-icon.png">
+<meta name="theme-color" content="#2f6bff">
+<meta name="author" content="Nicolò Risitano">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Xipper">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="it_IT">
+<meta property="og:title" content="Mount a ZIP as a drive in the Mac Finder — Xipper">
+<meta property="og:description" content="Mount ZIP, 7z and other archives as volumes in the macOS Finder, edit files in place and save the changes when you eject. No kernel extension.">
+<meta property="og:url" content="https://nicolorisitano82.github.io/xipper/mount-zip-as-volume/">
+<meta property="og:image" content="https://nicolorisitano82.github.io/xipper/screenshots/archivio.png">
+<meta property="og:image:width" content="1400">
+<meta property="og:image:height" content="885">
+<meta property="og:image:alt" content="Xipper, a native archiver for macOS">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Mount a ZIP as a drive in the Mac Finder — Xipper">
+<meta name="twitter:description" content="Mount ZIP, 7z and other archives as volumes in the macOS Finder, edit files in place and save the changes when you eject. No kernel extension.">
+<meta name="twitter:image" content="https://nicolorisitano82.github.io/xipper/screenshots/archivio.png">
+<style>
+  :root {
+    --bg: #fbfbfd;
+    --surface: #ffffff;
+    --surface-2: #f2f3f7;
+    --text: #1d1d1f;
+    --muted: #5f6370;
+    --border: #e3e5ec;
+    --accent: #2f6bff;
+    --accent-ink: #ffffff;
+    --accent-soft: #e8efff;
+    --code-bg: #f2f3f7;
+    --shadow: 0 1px 2px rgba(20, 25, 40, .06), 0 12px 32px rgba(20, 25, 40, .08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f1115;
+      --surface: #171a21;
+      --surface-2: #1d2129;
+      --text: #ececf1;
+      --muted: #a1a6b3;
+      --border: #2a2f3a;
+      --accent: #6f9bff;
+      --accent-ink: #0b1020;
+      --accent-soft: #1b2540;
+      --code-bg: #1d2129;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 12px 32px rgba(0, 0, 0, .35);
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0f1115;
+    --surface: #171a21;
+    --surface-2: #1d2129;
+    --text: #ececf1;
+    --muted: #a1a6b3;
+    --border: #2a2f3a;
+    --accent: #6f9bff;
+    --accent-ink: #0b1020;
+    --accent-soft: #1b2540;
+    --code-bg: #1d2129;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 12px 32px rgba(0, 0, 0, .35);
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 17px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code {
+    font: .88em/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    background: var(--code-bg);
+    padding: .1em .35em;
+    border-radius: 5px;
+  }
+  pre {
+    margin: 0;
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+    overflow-x: auto;
+    font: 14px/1.6 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  pre code { background: none; padding: 0; font-size: inherit; }
+  .prompt { color: var(--muted); user-select: none; }
+  .comment { color: var(--muted); }
+
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 16px; }
+  @media (min-width: 720px) { .wrap { padding: 0 32px; } }
+
+  header.top {
+    position: sticky; top: 0; z-index: 10;
+    background: color-mix(in srgb, var(--bg) 85%, transparent);
+    backdrop-filter: saturate(180%) blur(12px);
+    -webkit-backdrop-filter: saturate(180%) blur(12px);
+    border-bottom: 1px solid var(--border);
+  }
+  header.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 56px; gap: 16px; }
+  .brand { font-weight: 700; font-size: 18px; color: var(--text); letter-spacing: -.01em; }
+  .brand:hover { text-decoration: none; }
+  nav.links { display: flex; gap: 20px; font-size: 15px; }
+  nav.links a { color: var(--muted); }
+  nav.links a:hover { color: var(--text); text-decoration: none; }
+  @media (max-width: 600px) { nav.links .opt { display: none; } }
+
+  .hero { padding: 72px 0 40px; text-align: center; }
+  .hero h1 {
+    font-size: clamp(34px, 6vw, 56px);
+    line-height: 1.08;
+    letter-spacing: -.025em;
+    margin: 0 auto 18px;
+    max-width: 16ch;
+  }
+  .hero p.lead {
+    font-size: clamp(17px, 2.2vw, 20px);
+    color: var(--muted);
+    max-width: 640px;
+    margin: 0 auto 28px;
+  }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 12px 22px; border-radius: 999px;
+    font-weight: 600; font-size: 16px;
+    border: 1px solid var(--border);
+    background: var(--surface); color: var(--text);
+  }
+  .btn:hover { text-decoration: none; border-color: var(--muted); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .btn.primary:hover { filter: brightness(1.06); }
+  .meta { margin-top: 16px; font-size: 14px; color: var(--muted); }
+
+  .shot { margin: 40px auto 0; max-width: 1000px; }
+  .shot img, .gallery img {
+    width: 100%; height: auto; display: block;
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    border: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  section { padding: 64px 0; }
+  section + section { border-top: 1px solid var(--border); }
+  h2 {
+    font-size: clamp(26px, 3.6vw, 34px);
+    letter-spacing: -.02em;
+    line-height: 1.15;
+    margin: 0 0 10px;
+  }
+  .sub { color: var(--muted); margin: 0 0 32px; max-width: 680px; }
+
+  .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px 22px;
+  }
+  .card h3 { margin: 0 0 6px; font-size: 17px; letter-spacing: -.005em; }
+  .card p { margin: 0; color: var(--muted); font-size: 15.5px; }
+
+  .formats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
+  .chip {
+    font-size: 14px; padding: 5px 12px; border-radius: 999px;
+    background: var(--accent-soft); color: var(--text);
+    border: 1px solid var(--border);
+  }
+
+  .split { display: grid; gap: 32px; align-items: center; }
+  @media (min-width: 860px) { .split { grid-template-columns: 1fr 1fr; } }
+  ul.list { margin: 0; padding: 0; list-style: none; }
+  ul.list li { padding: 10px 0; border-bottom: 1px solid var(--border); }
+  ul.list li:last-child { border-bottom: 0; }
+  ul.list strong { display: block; }
+  ul.list span { color: var(--muted); font-size: 15.5px; }
+
+  .gallery { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+  .gallery figure { margin: 0; }
+  .gallery figcaption { margin-top: 10px; font-size: 14px; color: var(--muted); text-align: center; }
+
+  .stat { display: flex; gap: 24px; flex-wrap: wrap; margin: 8px 0 28px; }
+  .stat div { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px 20px; min-width: 200px; flex: 1; }
+  .stat b { display: block; font-size: 30px; letter-spacing: -.02em; }
+  .stat small { color: var(--muted); font-size: 14px; }
+
+  ol.steps { padding-left: 20px; margin: 0 0 20px; }
+  ol.steps li { margin-bottom: 10px; }
+
+  footer { padding: 40px 0 56px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--border); }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 24px; justify-content: space-between; }
+  footer nav { display: flex; flex-wrap: wrap; gap: 16px; }
+  footer a { color: var(--muted); }
+</style>
+<style>
+  .crumbs { font-size: 14px; color: var(--muted); margin: 28px 0 0; }
+  .crumbs a { color: var(--muted); }
+  .guide h1 { font-size: clamp(30px, 5vw, 44px); line-height: 1.12; margin: 12px 0 16px; letter-spacing: -.02em; }
+  .guide h2 { margin-top: 40px; }
+  .guide p, .guide li { font-size: 17px; line-height: 1.6; }
+  .guide ul { padding-left: 22px; }
+  .guide li { margin: 6px 0; }
+  .faq details { border: 1px solid var(--border); border-radius: 12px; padding: 14px 18px; margin: 10px 0; background: var(--surface); }
+  .faq summary { cursor: pointer; font-weight: 600; }
+  .faq details p { margin: 10px 0 0; color: var(--muted); }
+  .guides-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; padding: 0; list-style: none; }
+  .guides-list a { display: block; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); text-decoration: none; color: var(--text); height: 100%; }
+  .guides-list a:hover { border-color: var(--accent); }
+  .guides-list small { display: block; color: var(--muted); margin-top: 4px; font-size: 13px; line-height: 1.4; }
+  .ctabox { margin: 48px 0; padding: 24px; border-radius: 16px; background: var(--accent-soft); }
+  .ctabox p { margin: 0 0 14px; }
+</style>
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "SoftwareApplication",
+   "@id": "https://nicolorisitano82.github.io/xipper/#app",
+   "name": "Xipper",
+   "applicationCategory": "UtilitiesApplication",
+   "applicationSubCategory": "File archiver",
+   "operatingSystem": "macOS 26 or later (Apple Silicon)",
+   "softwareVersion": "3.5.3",
+   "downloadUrl": "https://github.com/nicolorisitano82/xipper/releases/latest",
+   "installUrl": "https://github.com/nicolorisitano82/xipper/releases/latest",
+   "url": "https://nicolorisitano82.github.io/xipper/",
+   "image": "https://nicolorisitano82.github.io/xipper/assets/icon-512.png",
+   "screenshot": [
+    "https://nicolorisitano82.github.io/xipper/screenshots/archivio.png",
+    "https://nicolorisitano82.github.io/xipper/screenshots/comprimi.png",
+    "https://nicolorisitano82.github.io/xipper/screenshots/accesso.png",
+    "https://nicolorisitano82.github.io/xipper/screenshots/firme.png"
+   ],
+   "license": "https://opensource.org/licenses/MIT",
+   "isAccessibleForFree": true,
+   "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "EUR"
+   },
+   "author": {
+    "@type": "Person",
+    "name": "Nicolò Risitano",
+    "url": "https://github.com/nicolorisitano82"
+   },
+   "inLanguage": [
+    "en",
+    "it",
+    "de",
+    "fr",
+    "es",
+    "ja",
+    "zh-Hans"
+   ],
+   "description": "Native archiver for macOS on Apple Silicon: ZIP, 7z, tar, RAR, Apple Archive and XIZ, with editing in place, PAR2 repair, mounting as volumes, a CLI and an MCP server.",
+   "sameAs": [
+    "https://github.com/nicolorisitano82/xipper"
+   ]
+  },
+  {
+   "@type": "WebPage",
+   "@id": "https://nicolorisitano82.github.io/xipper/mount-zip-as-volume/",
+   "url": "https://nicolorisitano82.github.io/xipper/mount-zip-as-volume/",
+   "name": "Mount a ZIP as a drive in the Mac Finder — Xipper",
+   "description": "Mount ZIP, 7z and other archives as volumes in the macOS Finder, edit files in place and save the changes when you eject. No kernel extension.",
+   "inLanguage": "en",
+   "dateModified": "2026-12-11",
+   "about": {
+    "@id": "https://nicolorisitano82.github.io/xipper/#app"
+   },
+   "isPartOf": {
+    "@id": "https://nicolorisitano82.github.io/xipper/#site"
+   }
+  },
+  {
+   "@type": "BreadcrumbList",
+   "itemListElement": [
+    {
+     "@type": "ListItem",
+     "position": 1,
+     "name": "Xipper",
+     "item": "https://nicolorisitano82.github.io/xipper/"
+    },
+    {
+     "@type": "ListItem",
+     "position": 2,
+     "name": "Mount an archive as a volume in the Finder",
+     "item": "https://nicolorisitano82.github.io/xipper/mount-zip-as-volume/"
+    }
+   ]
+  },
+  {
+   "@type": "FAQPage",
+   "mainEntity": [
+    {
+     "@type": "Question",
+     "name": "Which formats can be mounted?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "The formats Xipper can write — ZIP, 7z, tar, XIZ and others — mount read-write; read-only formats such as RAR mount read-only."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Do I need macFUSE?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "No. Xipper uses a local WebDAV volume that macOS supports out of the box."
+     }
+    }
+   ]
+  }
+ ]
+}
+</script>
+</head>
+<body>
+<!-- Generated by scripts/make-site.py: edit the script, not this file. -->
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="https://nicolorisitano82.github.io/xipper/">Xipper</a>
+    <nav class="links">
+      <a class="opt" href="https://nicolorisitano82.github.io/xipper/#guides">Guides</a>
+      <a class="opt" href="https://nicolorisitano82.github.io/xipper/it/" hreflang="it" lang="it">Italiano</a>
+      <a href="https://github.com/nicolorisitano82/xipper/releases/latest">Download</a>
+      <a href="https://github.com/nicolorisitano82/xipper">GitHub</a>
+    </nav>
+  </div>
+</header>
+<main>
+  <div class="wrap guide">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="https://nicolorisitano82.github.io/xipper/">Xipper</a> › Mount an archive as a volume in the Finder · <a href="https://nicolorisitano82.github.io/xipper/it/montare-zip-come-disco/" hreflang="it" lang="it">Italiano</a></nav>
+    <article>
+      <h1>Mount an archive as a volume in the Finder</h1>
+      <p class="lead">Sometimes you don't want to extract an archive: you want to open it like a disk, change a file and put it back. Xipper mounts archives as volumes, with no kernel extension.</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/nicolorisitano82/xipper/releases/latest">Download for macOS</a>
+        <a class="btn" href="https://github.com/nicolorisitano82/xipper">GitHub</a>
+      </div>
+<h2>How it works</h2>
+<p>Press <strong>Mount</strong> in Xipper, or in the Finder choose Xipper › <strong>Mount as a Volume</strong>. The archive appears in <code>/Volumes</code> and in the Finder's sidebar. Open, edit, add and delete files with any app.</p>
+<p>When you eject the volume, Xipper asks whether to save the changes and writes them back into the archive.</p>
+<h2>Good to know</h2>
+<ul><li>The volume is a local WebDAV server: nothing leaves your Mac and no system extension is installed.</li><li>Encrypted archives ask for the password first (or take it from the Keychain).</li><li>The first time a very large file is opened, the Mac reads all of it.</li></ul>
+<section class="faq" id="faq"><h2>Frequently asked questions</h2>
+<details><summary>Which formats can be mounted?</summary><p>The formats Xipper can write — ZIP, 7z, tar, XIZ and others — mount read-write; read-only formats such as RAR mount read-only.</p></details>
+<details><summary>Do I need macFUSE?</summary><p>No. Xipper uses a local WebDAV volume that macOS supports out of the box.</p></details>
+</section>
+    </article>
+    <div class="ctabox"><p>Xipper is free, open source and native for Apple Silicon. macOS 26+, M1 or later.</p><a class="btn primary" href="https://github.com/nicolorisitano82/xipper/releases/latest">Download for macOS</a></div>
+    <h2>Related guides</h2>
+<ul class="guides-list">
+<li><a href="https://nicolorisitano82.github.io/xipper/archive-utility-alternative/"><strong>A free Archive Utility alternative for Mac</strong><small>A free, native alternative to Archive Utility, The Unarchiver, Keka and BetterZip: 7z, RAR, tar.zst, passwords, editing, PAR2 repair, Finder integration.</small></a></li>
+<li><a href="https://nicolorisitano82.github.io/xipper/7z-on-mac/"><strong>Create and open 7z files on a Mac</strong><small>Create, open, edit and encrypt 7z archives on macOS with a native app for Apple Silicon. AES-256 with encrypted names, multi-threaded LZMA2, free.</small></a></li>
+<li><a href="https://nicolorisitano82.github.io/xipper/repair-corrupted-zip/"><strong>Repair corrupted archives on a Mac</strong><small>Protect archives with PAR2 recovery data and repair damaged ZIP, 7z and XIZ files on macOS, even after inserted or deleted bytes. par2cmdline compatible.</small></a></li>
+</ul>
+  </div>
+</main>
+<footer>
+  <div class="wrap">
+    <span>Xipper · MIT license · by Nicolò Risitano</span>
+    <nav>
+      <a href="https://github.com/nicolorisitano82/xipper">GitHub</a>
+      <a href="https://github.com/nicolorisitano82/xipper/releases">Releases</a>
+      <a href="https://nicolorisitano82.github.io/xipper/open-rar-on-mac/">Open RAR files on a Mac</a> <a href="https://nicolorisitano82.github.io/xipper/7z-on-mac/">Create and open 7z files on a Mac</a> <a href="https://nicolorisitano82.github.io/xipper/password-protect-zip-mac/">Password-protect a ZIP file on a Mac</a> <a href="https://nicolorisitano82.github.io/xipper/zip-for-windows-from-mac/">Zip files on a Mac that look right on Windows</a> <a href="https://nicolorisitano82.github.io/xipper/archive-utility-alternative/">A free Archive Utility alternative for Mac</a> <a href="https://nicolorisitano82.github.io/xipper/repair-corrupted-zip/">Repair corrupted archives on a Mac</a> <a href="https://nicolorisitano82.github.io/xipper/mount-zip-as-volume/">Mount an archive as a volume in the Finder</a> <a href="https://nicolorisitano82.github.io/xipper/encrypted-archive-per-folder-access/">One encrypted archive, a different view for each person</a> <a href="https://nicolorisitano82.github.io/xipper/open-xiz-on-windows/">Open XIZ archives on Windows</a> <a href="https://nicolorisitano82.github.io/xipper/archiver-cli-mcp/">An archiver for scripts and AI agents</a> <a href="https://nicolorisitano82.github.io/xipper/bam-cram-conversion-mac/">Genomics files on a Mac: BAM, CRAM and indexes</a> <a href="https://nicolorisitano82.github.io/xipper/compress-files-mac/">Compress files on a Mac, in any format</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

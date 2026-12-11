@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Come aprire i file RAR su Mac (anche RAR5) — Xipper</title>
+<meta name="description" content="Apri ed estrai archivi RAR e RAR5 su macOS, anche cifrati e multivolume, con Xipper: gratuito, nativo per Apple Silicon, direttamente dal Finder.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://nicolorisitano82.github.io/xipper/it/aprire-file-rar-mac/">
+<link rel="alternate" hreflang="en" href="https://nicolorisitano82.github.io/xipper/open-rar-on-mac/">
+<link rel="alternate" hreflang="it" href="https://nicolorisitano82.github.io/xipper/it/aprire-file-rar-mac/">
+<link rel="alternate" hreflang="x-default" href="https://nicolorisitano82.github.io/xipper/open-rar-on-mac/">
+<link rel="icon" type="image/png" sizes="32x32" href="https://nicolorisitano82.github.io/xipper/assets/favicon-32.png">
+<link rel="apple-touch-icon" href="https://nicolorisitano82.github.io/xipper/assets/apple-touch-icon.png">
+<meta name="theme-color" content="#2f6bff">
+<meta name="author" content="Nicolò Risitano">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Xipper">
+<meta property="og:locale" content="it_IT">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:title" content="Come aprire i file RAR su Mac (anche RAR5) — Xipper">
+<meta property="og:description" content="Apri ed estrai archivi RAR e RAR5 su macOS, anche cifrati e multivolume, con Xipper: gratuito, nativo per Apple Silicon, direttamente dal Finder.">
+<meta property="og:url" content="https://nicolorisitano82.github.io/xipper/it/aprire-file-rar-mac/">
+<meta property="og:image" content="https://nicolorisitano82.github.io/xipper/screenshots/archivio.png">
+<meta property="og:image:width" content="1400">
+<meta property="og:image:height" content="885">
+<meta property="og:image:alt" content="Xipper, a native archiver for macOS">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Come aprire i file RAR su Mac (anche RAR5) — Xipper">
+<meta name="twitter:description" content="Apri ed estrai archivi RAR e RAR5 su macOS, anche cifrati e multivolume, con Xipper: gratuito, nativo per Apple Silicon, direttamente dal Finder.">
+<meta name="twitter:image" content="https://nicolorisitano82.github.io/xipper/screenshots/archivio.png">
+<style>
+  :root {
+    --bg: #fbfbfd;
+    --surface: #ffffff;
+    --surface-2: #f2f3f7;
+    --text: #1d1d1f;
+    --muted: #5f6370;
+    --border: #e3e5ec;
+    --accent: #2f6bff;
+    --accent-ink: #ffffff;
+    --accent-soft: #e8efff;
+    --code-bg: #f2f3f7;
+    --shadow: 0 1px 2px rgba(20, 25, 40, .06), 0 12px 32px rgba(20, 25, 40, .08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f1115;
+      --surface: #171a21;
+      --surface-2: #1d2129;
+      --text: #ececf1;
+      --muted: #a1a6b3;
+      --border: #2a2f3a;
+      --accent: #6f9bff;
+      --accent-ink: #0b1020;
+      --accent-soft: #1b2540;
+      --code-bg: #1d2129;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 12px 32px rgba(0, 0, 0, .35);
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0f1115;
+    --surface: #171a21;
+    --surface-2: #1d2129;
+    --text: #ececf1;
+    --muted: #a1a6b3;
+    --border: #2a2f3a;
+    --accent: #6f9bff;
+    --accent-ink: #0b1020;
+    --accent-soft: #1b2540;
+    --code-bg: #1d2129;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 12px 32px rgba(0, 0, 0, .35);
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 17px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code {
+    font: .88em/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    background: var(--code-bg);
+    padding: .1em .35em;
+    border-radius: 5px;
+  }
+  pre {
+    margin: 0;
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+    overflow-x: auto;
+    font: 14px/1.6 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  pre code { background: none; padding: 0; font-size: inherit; }
+  .prompt { color: var(--muted); user-select: none; }
+  .comment { color: var(--muted); }
+
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 16px; }
+  @media (min-width: 720px) { .wrap { padding: 0 32px; } }
+
+  header.top {
+    position: sticky; top: 0; z-index: 10;
+    background: color-mix(in srgb, var(--bg) 85%, transparent);
+    backdrop-filter: saturate(180%) blur(12px);
+    -webkit-backdrop-filter: saturate(180%) blur(12px);
+    border-bottom: 1px solid var(--border);
+  }
+  header.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 56px; gap: 16px; }
+  .brand { font-weight: 700; font-size: 18px; color: var(--text); letter-spacing: -.01em; }
+  .brand:hover { text-decoration: none; }
+  nav.links { display: flex; gap: 20px; font-size: 15px; }
+  nav.links a { color: var(--muted); }
+  nav.links a:hover { color: var(--text); text-decoration: none; }
+  @media (max-width: 600px) { nav.links .opt { display: none; } }
+
+  .hero { padding: 72px 0 40px; text-align: center; }
+  .hero h1 {
+    font-size: clamp(34px, 6vw, 56px);
+    line-height: 1.08;
+    letter-spacing: -.025em;
+    margin: 0 auto 18px;
+    max-width: 16ch;
+  }
+  .hero p.lead {
+    font-size: clamp(17px, 2.2vw, 20px);
+    color: var(--muted);
+    max-width: 640px;
+    margin: 0 auto 28px;
+  }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 12px 22px; border-radius: 999px;
+    font-weight: 600; font-size: 16px;
+    border: 1px solid var(--border);
+    background: var(--surface); color: var(--text);
+  }
+  .btn:hover { text-decoration: none; border-color: var(--muted); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .btn.primary:hover { filter: brightness(1.06); }
+  .meta { margin-top: 16px; font-size: 14px; color: var(--muted); }
+
+  .shot { margin: 40px auto 0; max-width: 1000px; }
+  .shot img, .gallery img {
+    width: 100%; height: auto; display: block;
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    border: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  section { padding: 64px 0; }
+  section + section { border-top: 1px solid var(--border); }
+  h2 {
+    font-size: clamp(26px, 3.6vw, 34px);
+    letter-spacing: -.02em;
+    line-height: 1.15;
+    margin: 0 0 10px;
+  }
+  .sub { color: var(--muted); margin: 0 0 32px; max-width: 680px; }
+
+  .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px 22px;
+  }
+  .card h3 { margin: 0 0 6px; font-size: 17px; letter-spacing: -.005em; }
+  .card p { margin: 0; color: var(--muted); font-size: 15.5px; }
+
+  .formats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
+  .chip {
+    font-size: 14px; padding: 5px 12px; border-radius: 999px;
+    background: var(--accent-soft); color: var(--text);
+    border: 1px solid var(--border);
+  }
+
+  .split { display: grid; gap: 32px; align-items: center; }
+  @media (min-width: 860px) { .split { grid-template-columns: 1fr 1fr; } }
+  ul.list { margin: 0; padding: 0; list-style: none; }
+  ul.list li { padding: 10px 0; border-bottom: 1px solid var(--border); }
+  ul.list li:last-child { border-bottom: 0; }
+  ul.list strong { display: block; }
+  ul.list span { color: var(--muted); font-size: 15.5px; }
+
+  .gallery { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+  .gallery figure { margin: 0; }
+  .gallery figcaption { margin-top: 10px; font-size: 14px; color: var(--muted); text-align: center; }
+
+  .stat { display: flex; gap: 24px; flex-wrap: wrap; margin: 8px 0 28px; }
+  .stat div { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px 20px; min-width: 200px; flex: 1; }
+  .stat b { display: block; font-size: 30px; letter-spacing: -.02em; }
+  .stat small { color: var(--muted); font-size: 14px; }
+
+  ol.steps { padding-left: 20px; margin: 0 0 20px; }
+  ol.steps li { margin-bottom: 10px; }
+
+  footer { padding: 40px 0 56px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--border); }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 24px; justify-content: space-between; }
+  footer nav { display: flex; flex-wrap: wrap; gap: 16px; }
+  footer a { color: var(--muted); }
+</style>
+<style>
+  .crumbs { font-size: 14px; color: var(--muted); margin: 28px 0 0; }
+  .crumbs a { color: var(--muted); }
+  .guide h1 { font-size: clamp(30px, 5vw, 44px); line-height: 1.12; margin: 12px 0 16px; letter-spacing: -.02em; }
+  .guide h2 { margin-top: 40px; }
+  .guide p, .guide li { font-size: 17px; line-height: 1.6; }
+  .guide ul { padding-left: 22px; }
+  .guide li { margin: 6px 0; }
+  .faq details { border: 1px solid var(--border); border-radius: 12px; padding: 14px 18px; margin: 10px 0; background: var(--surface); }
+  .faq summary { cursor: pointer; font-weight: 600; }
+  .faq details p { margin: 10px 0 0; color: var(--muted); }
+  .guides-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; padding: 0; list-style: none; }
+  .guides-list a { display: block; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); text-decoration: none; color: var(--text); height: 100%; }
+  .guides-list a:hover { border-color: var(--accent); }
+  .guides-list small { display: block; color: var(--muted); margin-top: 4px; font-size: 13px; line-height: 1.4; }
+  .ctabox { margin: 48px 0; padding: 24px; border-radius: 16px; background: var(--accent-soft); }
+  .ctabox p { margin: 0 0 14px; }
+</style>
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "SoftwareApplication",
+   "@id": "https://nicolorisitano82.github.io/xipper/#app",
+   "name": "Xipper",
+   "applicationCategory": "UtilitiesApplication",
+   "applicationSubCategory": "File archiver",
+   "operatingSystem": "macOS 26 or later (Apple Silicon)",
+   "softwareVersion": "3.5.3",
+   "downloadUrl": "https://github.com/nicolorisitano82/xipper/releases/latest",
+   "installUrl": "https://github.com/nicolorisitano82/xipper/releases/latest",
+   "url": "https://nicolorisitano82.github.io/xipper/",
+   "image": "https://nicolorisitano82.github.io/xipper/assets/icon-512.png",
+   "screenshot": [
+    "https://nicolorisitano82.github.io/xipper/screenshots/archivio.png",
+    "https://nicolorisitano82.github.io/xipper/screenshots/comprimi.png",
+    "https://nicolorisitano82.github.io/xipper/screenshots/accesso.png",
+    "https://nicolorisitano82.github.io/xipper/screenshots/firme.png"
+   ],
+   "license": "https://opensource.org/licenses/MIT",
+   "isAccessibleForFree": true,
+   "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "EUR"
+   },
+   "author": {
+    "@type": "Person",
+    "name": "Nicolò Risitano",
+    "url": "https://github.com/nicolorisitano82"
+   },
+   "inLanguage": [
+    "en",
+    "it",
+    "de",
+    "fr",
+    "es",
+    "ja",
+    "zh-Hans"
+   ],
+   "description": "Native archiver for macOS on Apple Silicon: ZIP, 7z, tar, RAR, Apple Archive and XIZ, with editing in place, PAR2 repair, mounting as volumes, a CLI and an MCP server.",
+   "sameAs": [
+    "https://github.com/nicolorisitano82/xipper"
+   ]
+  },
+  {
+   "@type": "WebPage",
+   "@id": "https://nicolorisitano82.github.io/xipper/it/aprire-file-rar-mac/",
+   "url": "https://nicolorisitano82.github.io/xipper/it/aprire-file-rar-mac/",
+   "name": "Come aprire i file RAR su Mac (anche RAR5) — Xipper",
+   "description": "Apri ed estrai archivi RAR e RAR5 su macOS, anche cifrati e multivolume, con Xipper: gratuito, nativo per Apple Silicon, direttamente dal Finder.",
+   "inLanguage": "it",
+   "dateModified": "2026-12-11",
+   "about": {
+    "@id": "https://nicolorisitano82.github.io/xipper/#app"
+   },
+   "isPartOf": {
+    "@id": "https://nicolorisitano82.github.io/xipper/#site"
+   }
+  },
+  {
+   "@type": "BreadcrumbList",
+   "itemListElement": [
+    {
+     "@type": "ListItem",
+     "position": 1,
+     "name": "Xipper",
+     "item": "https://nicolorisitano82.github.io/xipper/it/"
+    },
+    {
+     "@type": "ListItem",
+     "position": 2,
+     "name": "Aprire i file RAR su Mac",
+     "item": "https://nicolorisitano82.github.io/xipper/it/aprire-file-rar-mac/"
+    }
+   ]
+  },
+  {
+   "@type": "FAQPage",
+   "mainEntity": [
+    {
+     "@type": "Question",
+     "name": "Xipper è gratuito?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Sì. Xipper è gratuito e open source con licenza MIT, senza account e senza telemetria."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Xipper può creare archivi RAR?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "No. RAR è un formato proprietario e Xipper lo legge soltanto. Per inviare file usa ZIP (funziona ovunque), 7z (più piccolo) o XIZ (accesso per cartella)."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Apre i RAR 4 cifrati?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Non ancora: i RAR5 cifrati si aprono con la password, i RAR 4 cifrati e i multivolume cifrati no."
+     }
+    }
+   ]
+  }
+ ]
+}
+</script>
+</head>
+<body>
+<!-- Generated by scripts/make-site.py: edit the script, not this file. -->
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="https://nicolorisitano82.github.io/xipper/it/">Xipper</a>
+    <nav class="links">
+      <a class="opt" href="https://nicolorisitano82.github.io/xipper/it/#guides">Guide</a>
+      <a class="opt" href="https://nicolorisitano82.github.io/xipper/" hreflang="en" lang="en">English</a>
+      <a href="https://github.com/nicolorisitano82/xipper/releases/latest">Scarica</a>
+      <a href="https://github.com/nicolorisitano82/xipper">GitHub</a>
+    </nav>
+  </div>
+</header>
+<main>
+  <div class="wrap guide">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="https://nicolorisitano82.github.io/xipper/it/">Xipper</a> › Aprire i file RAR su Mac · <a href="https://nicolorisitano82.github.io/xipper/open-rar-on-mac/" hreflang="en" lang="en">English</a></nav>
+    <article>
+      <h1>Aprire i file RAR su Mac</h1>
+      <p class="lead">macOS da solo non apre i RAR: Utility Archivio conosce ZIP, tar e pochi altri formati. Xipper apre gli archivi RAR e RAR5 in modo nativo su Apple Silicon, direttamente dal Finder.</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/nicolorisitano82/xipper/releases/latest">Scarica per macOS</a>
+        <a class="btn" href="https://github.com/nicolorisitano82/xipper">GitHub</a>
+      </div>
+<h2>Estrarre un RAR dal Finder</h2>
+<p>Installa Xipper, attiva l'estensione del Finder quando te lo chiede, poi fai clic destro sul file .rar e scegli <strong>Decomprimi</strong>. I file compaiono accanto all'archivio; Xipper lavora in background e si chiude a lavoro finito.</p>
+<p>Con un doppio clic invece sfogli l'archivio: anteprima di ogni file con la barra spaziatrice, trascini fuori i singoli file o estrai solo quello che ti serve.</p>
+<h2>Cosa supporta Xipper</h2>
+<ul><li>Archivi RAR 4 e RAR5, in sola lettura.</li><li>Archivi multivolume (<code>.part1.rar</code>, <code>.r00</code>…).</li><li>RAR5 cifrati, con la loro password (salvabile nel Portachiavi e sbloccabile con Touch ID).</li><li>Estrazione sicura: niente viene scritto fuori dalla cartella di destinazione, le zip bomb vengono bloccate e i file scaricati mantengono la quarantena.</li><li>Il decoder RAR gira in un processo separato e isolato: un archivio malformato non fa chiudere Xipper.</li></ul>
+<h2>Convertire RAR in ZIP o 7z</h2>
+<p>Con il RAR aperto, <strong>Cambia formato…</strong> lo riscrive come ZIP, 7z, tar o XIZ, e Xipper verifica il nuovo archivio prima di dargli il nome. Dal Terminale: <code>xipper convert archivio.rar --to zip</code>.</p>
+<section class="faq" id="faq"><h2>Domande frequenti</h2>
+<details><summary>Xipper è gratuito?</summary><p>Sì. Xipper è gratuito e open source con licenza MIT, senza account e senza telemetria.</p></details>
+<details><summary>Xipper può creare archivi RAR?</summary><p>No. RAR è un formato proprietario e Xipper lo legge soltanto. Per inviare file usa ZIP (funziona ovunque), 7z (più piccolo) o XIZ (accesso per cartella).</p></details>
+<details><summary>Apre i RAR 4 cifrati?</summary><p>Non ancora: i RAR5 cifrati si aprono con la password, i RAR 4 cifrati e i multivolume cifrati no.</p></details>
+</section>
+    </article>
+    <div class="ctabox"><p>Xipper è gratuito, open source e nativo per Apple Silicon. macOS 26+, M1 o successivi.</p><a class="btn primary" href="https://github.com/nicolorisitano82/xipper/releases/latest">Scarica per macOS</a></div>
+    <h2>Guide correlate</h2>
+<ul class="guides-list">
+<li><a href="https://nicolorisitano82.github.io/xipper/it/7z-su-mac/"><strong>Creare e aprire file 7z su Mac</strong><small>Crea, apri, modifica e cifra archivi 7z su macOS con un&#x27;app nativa per Apple Silicon. AES-256 con nomi cifrati, LZMA2 multi-thread, gratuita.</small></a></li>
+<li><a href="https://nicolorisitano82.github.io/xipper/it/alternativa-utility-archivio/"><strong>Un&#x27;alternativa gratuita a Utility Archivio per Mac</strong><small>Alternativa gratuita e nativa a Utility Archivio, The Unarchiver, Keka e BetterZip: 7z, RAR, tar.zst, password, modifica, riparazione PAR2, Finder.</small></a></li>
+<li><a href="https://nicolorisitano82.github.io/xipper/it/comprimere-file-mac/"><strong>Comprimere file su Mac, in ogni formato</strong><small>Comprimi file e cartelle su macOS in ZIP, 7z, tar.gz, tar.xz, tar.zst, lz4, brotli, Apple Archive o XIZ, veloce su Apple Silicon. Anche foto e PDF più piccoli.</small></a></li>
+</ul>
+  </div>
+</main>
+<footer>
+  <div class="wrap">
+    <span>Xipper · licenza MIT · di Nicolò Risitano</span>
+    <nav>
+      <a href="https://github.com/nicolorisitano82/xipper">GitHub</a>
+      <a href="https://github.com/nicolorisitano82/xipper/releases">Releases</a>
+      <a href="https://nicolorisitano82.github.io/xipper/it/aprire-file-rar-mac/">Aprire i file RAR su Mac</a> <a href="https://nicolorisitano82.github.io/xipper/it/7z-su-mac/">Creare e aprire file 7z su Mac</a> <a href="https://nicolorisitano82.github.io/xipper/it/zip-con-password-mac/">Creare uno ZIP con password su Mac</a> <a href="https://nicolorisitano82.github.io/xipper/it/zip-per-windows-da-mac/">ZIP dal Mac che su Windows si vedono puliti</a> <a href="https://nicolorisitano82.github.io/xipper/it/alternativa-utility-archivio/">Un&#x27;alternativa gratuita a Utility Archivio per Mac</a> <a href="https://nicolorisitano82.github.io/xipper/it/riparare-zip-danneggiato/">Riparare archivi danneggiati su Mac</a> <a href="https://nicolorisitano82.github.io/xipper/it/montare-zip-come-disco/">Montare un archivio come volume nel Finder</a> <a href="https://nicolorisitano82.github.io/xipper/it/archivio-cifrato-accesso-cartelle/">Un archivio cifrato, una vista diversa per ogni persona</a> <a href="https://nicolorisitano82.github.io/xipper/it/aprire-xiz-windows/">Aprire gli archivi XIZ su Windows</a> <a href="https://nicolorisitano82.github.io/xipper/it/archiviatore-riga-di-comando-mcp/">Un archiviatore per script e agenti IA</a> <a href="https://nicolorisitano82.github.io/xipper/it/convertire-bam-cram-mac/">File di genomica su Mac: BAM, CRAM e indici</a> <a href="https://nicolorisitano82.github.io/xipper/it/comprimere-file-mac/">Comprimere file su Mac, in ogni formato</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

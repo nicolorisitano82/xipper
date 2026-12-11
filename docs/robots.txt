@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://nicolorisitano82.github.io/xipper/sitemap.xml
