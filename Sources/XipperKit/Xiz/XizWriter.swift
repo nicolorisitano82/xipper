@@ -607,12 +607,9 @@ enum XizWriter {
         let encrypted = !policy.recipients.isEmpty || !policy.thresholds.isEmpty
         if XizAccessKeys.hasPostQuantum(policy) { superblock.minor = max(superblock.minor, 7) }  // X-Wing stanzas (§17): no feature bit
         if XizAccessKeys.hasKEM(policy) { superblock.minor = max(superblock.minor, 15) }  // KEM stanzas (§26.1): no feature bit
-        // Hybrid Ed25519 + ML-DSA-65 signatures (§22): no feature bit either.
-        if let signer, signer.certificate == nil, signer.key.isPostQuantum { superblock.minor = max(superblock.minor, 12) }
-        // Composite signatures (§26.2): no feature bit.
-        if let signer, signer.certificate == nil, signer.enclave == nil, signer.key.isHighLevel { superblock.minor = max(superblock.minor, 15) }
-        // Secure Enclave signatures (§23): no feature bit.
-        if let signer, signer.certificate == nil, signer.enclave != nil { superblock.minor = max(superblock.minor, 13) }
+        // Signature algorithms need no feature bit: hybrid 4 (§22) is 1.12, Secure Enclave 5 (§23) 1.13,
+        // composite 6 (§26.2) 1.15.
+        if let a = signer?.recordAlgorithm, let m = [4: 12, 5: 13, 6: 15][Int(a)] { superblock.minor = max(superblock.minor, UInt16(m)) }
         guard encrypted || map.groups.count == 1 else {
             throw XipperError.invalidArgument("access groups need recipients (a password or a public key)")
         }

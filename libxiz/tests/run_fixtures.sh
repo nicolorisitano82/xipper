@@ -198,6 +198,18 @@ expect_code history-hybrid-tampered-exit 1 "$XIZ" history "$F/signed-pq-tampered
 expect_code test-enclave 0 "$XIZ" test "$F/signed-se.xiz"
 "$XIZ" history "$F/signed-se-tampered.xiz" > "$W/hset.log" 2>&1
 grep -q '^#0 .*signature INVALID' "$W/hset.log" && grep -q '^#1 .*signature valid, chain BROKEN' "$W/hset.log" && pass history-enclave-tampered || fail "history-enclave-tampered: $(cat "$W/hset.log")"
+# 1.15: composites made with a certificate (ECDSA P-256 + X.509 next to ML-DSA-87; one bit of the ML-DSA
+# half flipped) and with a high-level Secure Enclave key (P-256 + ML-DSA-87), written by Xipper.
+"$XIZ" history "$F/signed-cert-c.xiz" > "$W/hcc.log" 2>&1
+grep -q '^#0  Mario Rossi  .*(ECDSA P-256 + X.509 + ML-DSA-87)  x509:[0-9a-f]\{64\} (1 certificates, chain not checked)  signature valid, chain ok' "$W/hcc.log" \
+    && pass history-certificate-composite || fail "history-certificate-composite: $(cat "$W/hcc.log")"
+expect_code history-certificate-composite-tampered 1 "$XIZ" history "$F/signed-cert-c-tampered.xiz"
+"$XIZ" history "$F/signed-se-c.xiz" > "$W/hsec.log" 2>&1
+grep -q '^#0  Mac di Ada  .*xizsigc1:[0-9a-f]* (P-256 + ML-DSA-87)  signature valid, chain ok' "$W/hsec.log" \
+    && pass history-enclave-composite || fail "history-enclave-composite: $(cat "$W/hsec.log")"
+"$XIZ" info "$F/signed-cert-c.xiz" > "$W/icc.log" 2>&1
+grep -q 'signatures      1 post-quantum, 0 classical' "$W/icc.log" && pass pq-status-certificate-composite \
+    || fail "pq-status-certificate-composite: $(cat "$W/icc.log")"
 "$XIZ" history "$F/signed-pq-unknown.xiz" > "$W/hpqu.log" 2>&1
 grep -q '^#0  signed with algorithm 9, unknown to this xiz: not verified' "$W/hpqu.log" && pass history-unknown-algorithm || fail "history-unknown-algorithm: $(cat "$W/hpqu.log")"
 "$XIZ" extract -d "$W/signed" "$F/signed.xiz" > /dev/null 2>&1

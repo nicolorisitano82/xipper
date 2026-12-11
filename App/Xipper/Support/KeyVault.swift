@@ -14,6 +14,13 @@ enum KeyVault {
         set { Preferences.defaults.set(newValue, forKey: PrefKey.xizSigningKey) }
     }
 
+    /// A post-quantum signing key (Keychain name, not in the Secure Enclave) that signs next to a
+    /// certificate, as a composite signature (XIZ 1.15, §26.2); "" = the certificate signs alone.
+    static var certificateCompanionKey: String {
+        get { Preferences.defaults.string(forKey: PrefKey.xizCertificateCompanion) ?? "" }
+        set { Preferences.defaults.set(newValue, forKey: PrefKey.xizCertificateCompanion) }
+    }
+
     /// The name shown in signed histories (default: the user's full name).
     static var signerName: String {
         get { Preferences.defaults.string(forKey: PrefKey.xizSignerName).flatMap { $0.isEmpty ? nil : $0 } ?? NSFullUserName() }
@@ -90,17 +97,25 @@ enum KeyVault {
     /// permission to use a Keychain key. The signature is checked with the certificate first.
     private static func certificateSigner(_ name: String) async -> XizSigner? {
         let label = signerName, url = timestampURL
-        return await Task.detached { () -> XizSigner? in
+        // The post-quantum key that signs next to the certificate, when set (after Touch ID).
+        var companion = XizSigningKey()
+        let pqName = certificateCompanionKey
+        if !pqName.isEmpty {
+            guard await authorize(String(localized: "firmare con la chiave «\(pqName)»")),
+                  let text = XizKeychain.secret(.signing, name: pqName), let k = try? XizSigningKey(secretText: text) else { return nil }
+            companion = k
+        }
+        return await Task.detached { [companion] () -> XizSigner? in
             guard let identity = XizCertificateSigner.identity(named: name),
                   let c = try? XizCertificateSigner(identity: identity) else { return nil }
-            return XizSigner(key: XizSigningKey(), label: label, timestampURL: url, certificate: c)
+            return XizSigner(key: companion, label: label, timestampURL: url, certificate: c)
         }.value
     }
 
     /// Apple Archive signs only with an Ed25519 key (its P-256 key is derived from it).
     static func signsAppleArchive(_ name: String) -> Bool {
         guard !name.isEmpty, !name.hasPrefix(certificatePrefix) else { return false }
-        return !(XizKeychain.list(.signing).first { $0.name == name }?.publicKey.hasPrefix(XizEnclaveSigningKey.publicPrefix) ?? false)
+        return !(XizKeychain.list(.signing).first { $0.name == name }?.isSecureEnclave ?? false)
     }
 
     /// Shown in pickers: a certificate as its name with a mark.

@@ -384,8 +384,17 @@ int xiz_get_signature(xiz_archive *a, uint32_t segment, xiz_signature *o, xiz_er
                 else if (r.algorithm == 5) sha256(r.pk, 65 + XIZ_MLDSA_PUBLICKEY, o->key_sha256);
                 else if (r.algorithm == 6) {
                     sha256(r.key, r.key_len, o->key_sha256);
-                    for (int i = 0; i < r.n_comp; i++)
+                    for (int i = 0; i < r.n_comp; i++) {
                         if (r.comp_id[i] == 1 && r.comp_key_len[i] == 32) memcpy(o->public_key, r.comp_key[i], 32);
+                        /* a certificate component (2, 3): its signer certificate and chain length, as §13.5 */
+                        if ((r.comp_id[i] == 2 || r.comp_id[i] == 3) && r.comp_key_len[i] >= 6) {
+                            uint32_t len = rd32(r.comp_key[i] + 2);
+                            if ((size_t)len <= r.comp_key_len[i] - 6) {
+                                sha256(r.comp_key[i] + 6, len, o->certificate_sha256);
+                                o->chain_count = rd16(r.comp_key[i]);
+                            }
+                        }
+                    }
                     if (o->unknown_components) o->unknown_algorithm = 1;
                 }
                 else { sha256(r.cert, r.cert_len, o->certificate_sha256); o->chain_count = r.chain_count; }

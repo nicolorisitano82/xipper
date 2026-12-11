@@ -26,7 +26,7 @@ W=$(mktemp -d)
 trap 'rm -rf "$W"' EXIT
 mkdir -p "$W/bin" "$W/in"
 cp "$APP/XipperXIZ.exe" "$APP/xiz.exe" "$W/bin/"
-cp libxiz/tests/fixtures/{plain,password,factor,password-114,access,access-pq,age-pq,signed,signed-pq,signed-pq-tampered,signed-se,kem2}.xiz \
+cp libxiz/tests/fixtures/{plain,password,factor,password-114,access,access-pq,age-pq,signed,signed-pq,signed-pq-tampered,signed-se,kem2,signed-cert-c,signed-cert-c-tampered,signed-se-c}.xiz \
    libxiz/tests/fixtures/{factor.xizfactor,identity.key,identity-pq.key,custodian-pq.key,age-pq.key,identity-kem2.key,custodian-kem2.key} "$W/in/"
 # An archive with Apple's LZRAVEN frames, which no Windows build can read (made here, macOS 27).
 if [ -x .build/release/xipper ]; then
@@ -129,6 +129,13 @@ $A /info in/signed-pq-tampered.xiz /quiet /log sigt.log; wineserver -w
 grep -q 'INVALID' sigt.log && ok signatures-tampered || { cat sigt.log; no signatures-tampered; }
 $A /info in/signed-se.xiz /quiet /log sigse.log; wineserver -w
 grep -q 'Secure Enclave P-256 + ML-DSA-65  valid' sigse.log && ok signatures-enclave || { cat sigse.log; no signatures-enclave; }
+$A /info in/signed-cert-c.xiz /quiet /log sigcc.log; wineserver -w
+grep -q 'ECDSA P-256 + ML-DSA-87, composite (post-quantum, XIZ 1.15)  valid' sigcc.log && grep -q 'sha256:[0-9a-f]\{64\}' sigcc.log \
+    && grep -q 'Signatures: 1 post-quantum, 0 classical' sigcc.log && ok signatures-certificate-composite || { cat sigcc.log; no signatures-certificate-composite; }
+$A /info in/signed-cert-c-tampered.xiz /quiet /log sigcct.log; wineserver -w
+grep -q 'INVALID' sigcct.log && ok signatures-certificate-composite-tampered || { cat sigcct.log; no signatures-certificate-composite-tampered; }
+$A /info in/signed-se-c.xiz /quiet /log sigsec.log; wineserver -w
+grep -q 'P-256 + ML-DSA-87, composite (post-quantum, XIZ 1.15)  valid' sigsec.log && ok signatures-enclave-composite || { cat sigsec.log; no signatures-enclave-composite; }
 cp in/plain.xiz in/rec.xiz
 $X recovery add --redundancy 10 in/rec.xiz > /dev/null 2>&1
 $A /t in/rec.xiz /quiet /log rec.log; wineserver -w

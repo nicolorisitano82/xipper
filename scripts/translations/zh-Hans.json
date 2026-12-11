@@ -911,6 +911,12 @@
   "Post-quantum, livello alto (ML-KEM-1024, Xipper 3.7)": "抗量子，高级别（ML-KEM-1024，Xipper 3.7）",
   "Post-quantum, livello alto (XIZ 1.15)": "抗量子，高级别（XIZ 1.15）",
   "Post-quantum, livello alto: %@": "抗量子，高级别: %@",
-  "post-quantum, livello alto": "抗量子，高级别"
+  "post-quantum, livello alto": "抗量子，高级别",
+  "Nel Secure Enclave, livello alto (ML-DSA-87, Xipper 3.7)…": "在安全隔区中，高级别（ML-DSA-87，Xipper 3.7）…",
+  "Insieme al certificato firma anche": "与证书一起签名的密钥",
+  "Nessuna chiave (solo il certificato)": "无密钥（仅证书）",
+  "Secure Enclave, livello alto": "安全隔区，高级别",
+  "La chiave nasce nel Secure Enclave di questo Mac e non ne esce mai: nessuno può copiarla, nemmeno tu. Se il Mac si rompe, viene inizializzato o sostituito, la chiave è persa: le firme già fatte restano verificabili, ma non potrai firmare altro con lei. Firma insieme con P-256 e ML-DSA-87 (post-quantum, livello alto); per verificare serve Xipper 3.7 o successivo.": "该密钥在此 Mac 的安全隔区中生成，永不离开：任何人都无法拷贝，包括你自己。如果 Mac 损坏、被抹掉或更换，密钥就会丢失：已有的签名仍可验证，但无法再用它签名。它同时使用 P-256 和 ML-DSA-87，高级别（抗量子）签名；验证需要 Xipper 3.7 或更高版本。",
+  "Con una chiave di firma, ogni archivio XIZ e ogni modifica portano la tua firma: chiunque può verificare chi ha cambiato cosa e quando. Le chiavi post-quantum (xizsigpq1…) firmano insieme con Ed25519 e ML-DSA-65: la firma regge finché regge uno dei due, anche contro i computer quantistici futuri; per verificarla serve Xipper 3.2 o successivo. Una chiave nel Secure Enclave (xizsigse1…) non esce mai da questo Mac: nessuno può copiarla, ma si perde con il Mac; per verificarla serve Xipper 3.3. Con un certificato (anche su smart card) la firma porta il tuo nome certificato; affiancandogli una chiave post-quantum, ogni firma porta entrambe e regge anche contro i computer quantistici futuri (serve Xipper 3.7 per verificarla). La marca temporale (RFC 3161) è facoltativa ed è l'unico caso in cui Xipper contatta un server per firmare.": "有了签名密钥，每个 XIZ 归档和每项更改都会带有你的签名：任何人都可以查验谁在何时更改了什么。安全隔区中的密钥（xizsigse1…）永不离开此 Mac：无人能拷贝，但会随 Mac 一同丢失；验证需要 Xipper 3.3。使用证书（包括智能卡上的证书）签名时，签名会带有你经认证的姓名；与抗量子密钥搭配时，每个签名同时包含两者，也能抵御未来的量子计算机（验证需要 Xipper 3.7）。时间戳（RFC 3161）是可选的，也是 Xipper 为签名而联系服务器的唯一情况。"
  }
 }

@@ -15,6 +15,8 @@ public enum XizKeychain {
         public var name: String
         public var publicKey: String
         public var created: Date?
+        /// A key in this Mac's Secure Enclave: it cannot be exported (the Keychain holds only blobs).
+        public var isSecureEnclave = false
         public var id: String { name }
     }
 
@@ -33,12 +35,16 @@ public enum XizKeychain {
         guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let items = out as? [[String: Any]] else { return [] }
         return items.compactMap { a in
             guard let name = a[kSecAttrAccount as String] as? String else { return nil }
-            return Item(name: name, publicKey: a[kSecAttrComment as String] as? String ?? "", created: a[kSecAttrCreationDate as String] as? Date)
+            let pub = a[kSecAttrComment as String] as? String ?? ""
+            let enclave = pub.hasPrefix(XizEnclaveSigningKey.publicPrefix)
+                || (a[kSecAttrDescription as String] as? String ?? "").contains("Secure Enclave")
+            return Item(name: name, publicKey: pub, created: a[kSecAttrCreationDate as String] as? Date, isSecureEnclave: enclave)
         }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
     /// Stores a secret key under `name` (replacing one with the same name).
     public static func save(_ kind: Kind, name: String, secretText: String, publicText: String) throws {
+        let enclave = kind == .signing && XizEnclaveSigningKey.isSecretText(secretText)
         guard !name.isEmpty else { throw XipperError.invalidArgument("a key needs a name") }
         SecItemDelete(query(kind, name: name) as CFDictionary)
         var add = query(kind, name: name)
@@ -46,8 +52,11 @@ public enum XizKeychain {
         add[kSecAttrComment as String] = publicText
         add[kSecAttrLabel as String] = "Xipper: \(name)"
         add[kSecAttrDescription as String] = kind == .signing
-            ? (publicText.hasPrefix(XizEnclaveSigningKey.publicPrefix) ? "XIZ signing key (Secure Enclave)"
+            ? (enclave ? (publicText.hasPrefix(XizSigningKey.compositePublicPrefix) ? "XIZ signing key (Secure Enclave, P-256 + ML-DSA-87)"
+                                                                                      : "XIZ signing key (Secure Enclave)")
+               : publicText.hasPrefix(XizSigningKey.compositePublicPrefix) ? "XIZ signing key (Ed25519 + ML-DSA-87)"
                : publicText.hasPrefix(XizSigningKey.pqPublicPrefix) ? "XIZ signing key (Ed25519 + ML-DSA-65)" : "XIZ signing key (Ed25519)")
+            : publicText.hasPrefix("xizkem1") ? "XIZ identity (ML-KEM-1024 + X25519, post-quantum)"
             : publicText.hasPrefix(XizIdentity.pqPublicPrefix) ? "XIZ identity (X-Wing, post-quantum)" : "XIZ identity (X25519)"
         let status = SecItemAdd(add as CFDictionary, nil)
         guard status == errSecSuccess else { throw XipperError.io("Keychain: save \(name)", path: nil, errno: Int32(truncatingIfNeeded: status)) }
@@ -85,11 +94,12 @@ public enum XizKeychain {
         }
     }
 
-    /// A new signing key inside this Mac's Secure Enclave (P-256 + ML-DSA-65, §23), stored under
-    /// `name` (the Keychain holds only the blobs this Secure Enclave can use); returns its public key.
+    /// A new signing key inside this Mac's Secure Enclave (P-256 + ML-DSA-65, §23; P-256 + ML-DSA-87
+    /// when `highLevel`, §26.2), stored under `name` (the Keychain holds only the blobs this Secure
+    /// Enclave can use); returns its public key.
     @discardableResult
-    public static func generateEnclaveSigningKey(name: String) throws -> String {
-        let k = try XizEnclaveSigningKey()
+    public static func generateEnclaveSigningKey(name: String, highLevel: Bool = false) throws -> String {
+        let k = try XizEnclaveSigningKey(highLevel: highLevel)
         try save(.signing, name: name, secretText: k.secretText, publicText: k.publicText)
         return k.publicText
     }

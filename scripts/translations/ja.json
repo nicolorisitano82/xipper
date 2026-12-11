@@ -911,6 +911,12 @@
   "Post-quantum, livello alto (ML-KEM-1024, Xipper 3.7)": "耐量子・高レベル（ML-KEM-1024、Xipper 3.7）",
   "Post-quantum, livello alto (XIZ 1.15)": "耐量子・高レベル（XIZ 1.15）",
   "Post-quantum, livello alto: %@": "耐量子・高レベル: %@",
-  "post-quantum, livello alto": "耐量子・高レベル"
+  "post-quantum, livello alto": "耐量子・高レベル",
+  "Nel Secure Enclave, livello alto (ML-DSA-87, Xipper 3.7)…": "Secure Enclave 内、高レベル（ML-DSA-87、Xipper 3.7）…",
+  "Insieme al certificato firma anche": "証明書と一緒に署名するキー",
+  "Nessuna chiave (solo il certificato)": "キーなし（証明書のみ）",
+  "Secure Enclave, livello alto": "Secure Enclave、高レベル",
+  "La chiave nasce nel Secure Enclave di questo Mac e non ne esce mai: nessuno può copiarla, nemmeno tu. Se il Mac si rompe, viene inizializzato o sostituito, la chiave è persa: le firme già fatte restano verificabili, ma non potrai firmare altro con lei. Firma insieme con P-256 e ML-DSA-87 (post-quantum, livello alto); per verificare serve Xipper 3.7 o successivo.": "この鍵はこの Mac の Secure Enclave 内で作成され、外に出ることはありません。あなた自身も含め、誰もコピーできません。Mac が故障したり、消去・交換されたりすると鍵は失われます。作成済みの署名は引き続き検証できますが、その鍵で新たに署名することはできません。P-256 と ML-DSA-87、高レベル（耐量子）で同時に署名します。検証には Xipper 3.7 以降が必要です。",
+  "Con una chiave di firma, ogni archivio XIZ e ogni modifica portano la tua firma: chiunque può verificare chi ha cambiato cosa e quando. Le chiavi post-quantum (xizsigpq1…) firmano insieme con Ed25519 e ML-DSA-65: la firma regge finché regge uno dei due, anche contro i computer quantistici futuri; per verificarla serve Xipper 3.2 o successivo. Una chiave nel Secure Enclave (xizsigse1…) non esce mai da questo Mac: nessuno può copiarla, ma si perde con il Mac; per verificarla serve Xipper 3.3. Con un certificato (anche su smart card) la firma porta il tuo nome certificato; affiancandogli una chiave post-quantum, ogni firma porta entrambe e regge anche contro i computer quantistici futuri (serve Xipper 3.7 per verificarla). La marca temporale (RFC 3161) è facoltativa ed è l'unico caso in cui Xipper contatta un server per firmare.": "署名鍵を使用すると、すべてのXIZアーカイブとすべての変更にあなたの署名が付きます。誰がいつ何を変更したかを誰でも確認できます。 Secure Enclave 内の鍵（xizsigse1…）はこの Mac から出ることがなく、誰もコピーできませんが、Mac とともに失われます。検証には Xipper 3.3 が必要です。証明書（スマートカード上のものも含む）で署名すると、認証された名前が署名に入ります。耐量子キーと組み合わせると、各署名に両方が含まれ、将来の量子コンピュータにも耐えます（検証には Xipper 3.7 が必要）。タイムスタンプ（RFC 3161）は任意で、Xipperが署名のためにサーバに接続するのはこの場合だけです。"
  }
 }

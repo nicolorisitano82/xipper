@@ -49,6 +49,7 @@ enum PrefKey {
     static let xizRequirePostQuantum = "xizRequirePostQuantum"
     static let xizSignerName = "xizSignerName"
     static let xizTimestampURL = "xizTimestampURL"
+    static let xizCertificateCompanion = "xizCertificateCompanion"
     static let xizSignEdits = "xizSignEdits"
     /// 2.7: monthly check of the XIZ archives with a recovery record, and the list of them.
     static let xizPeriodicScrub = "xizPeriodicScrub"

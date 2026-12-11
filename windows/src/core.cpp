@@ -297,7 +297,8 @@ std::vector<SigRow> signatures(xiz_archive *a) {
                 parts += (i ? L" + " : L"") + std::wstring(c <= 4 ? cn[c] : c == 16 ? L"ML-DSA-65" : c == 17 ? L"ML-DSA-87" : L"?");
             }
             r.algorithm = parts + L", " + T(S::AlgComposite);
-            r.fingerprint = L"xizsigc1:" + hex(sg.key_sha256, 16);
+            /* with a certificate component, the certificate identifies the signer, as for 2 and 3 */
+            r.fingerprint = sg.chain_count ? L"sha256:" + hex(sg.certificate_sha256, 32) : L"xizsigc1:" + hex(sg.key_sha256, 16);
             break;
         }
         default: r.algorithm = vfmt(L"#%d", sg.algorithm);

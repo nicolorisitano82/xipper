@@ -166,8 +166,9 @@ func classicalWarning(_ why: String) {
     }
     let key: XizSigningKey
     do { key = try XizSigningKey(secretText: text) } catch { fail("\(spec): \(error)") }
-    if let certificate { classicalWarning("a certificate (\(certificate.algorithm == 2 ? "ECDSA P-256" : "RSA")) signs alone") }
-    else if !key.isPostQuantum { classicalWarning("\(spec) is an Ed25519 key") }
+    // A certificate with a post-quantum key: both sign, as a composite signature (XIZ 1.15, §26.2).
+    if let certificate, !key.isPostQuantum { classicalWarning("a certificate (\(certificate.algorithm == 2 ? "ECDSA P-256" : "RSA")) with an Ed25519 key signs alone") }
+    else if certificate == nil, !key.isPostQuantum { classicalWarning("\(spec) is an Ed25519 key") }
     var s = XizSigner(key: key, label: label, timestampURL: url, certificate: certificate)
     s.timestampCredentials = credentials
     return s

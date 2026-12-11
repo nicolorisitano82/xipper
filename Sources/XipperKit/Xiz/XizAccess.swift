@@ -311,6 +311,21 @@ public struct XizSigningKey: Sendable {
         return (key.count == hybridKeySize ? pqPublicPrefix : publicPrefix) + Base64URL.encode(key)
     }
 
+    /// The ML-DSA part as a composite component (§26.2): 17 for a high-level key, 16 for a hybrid one,
+    /// nil for Ed25519 alone. Used next to a certificate, which then is the classical component.
+    var postQuantumComponent: XizComposite.Component? {
+        if let h = highLevelKey { return .init(id: XizComposite.mldsa87, key: Array(h.publicKey.rawRepresentation)) }
+        if let pq = postQuantumKey { return .init(id: XizComposite.mldsa65, key: Array(pq.publicKey.rawRepresentation)) }
+        return nil
+    }
+
+    /// The signature of `postQuantumComponent`, with the composite context "XIZ115c" ‖ id.
+    func postQuantumComponentSignature(_ message: [UInt8]) throws -> [UInt8] {
+        if let h = highLevelKey { return Array(try h.signature(for: message, context: XizComposite.context(XizComposite.mldsa87))) }
+        if let pq = postQuantumKey { return Array(try pq.signature(for: message, context: XizComposite.context(XizComposite.mldsa65))) }
+        throw XipperError.invalidArgument("not a post-quantum signing key")
+    }
+
     /// The Ed25519 signature, or the hybrid one (Ed25519 ‖ ML-DSA-65 with its context).
     func recordSignature(_ message: [UInt8]) throws -> [UInt8] {
         let ed = Array(try privateKey.signature(for: message))
@@ -373,6 +388,31 @@ public struct XizSigner: Sendable {
         if certificate != nil { return nil }
         if let e = enclave { return e.publicText }
         return key.publicText
+    }
+
+    /// The record's algorithm: a certificate next to a post-quantum key (hybrid or high level) signs
+    /// as a composite (6, §26.2: the certificate's component and the key's ML-DSA one; its Ed25519 part
+    /// is not used), a certificate alone as 2 or 3, a Secure Enclave key as 5 or 6, a key as 1, 4 or 6.
+    public var recordAlgorithm: UInt8 {
+        if let c = certificate { return key.postQuantumComponent != nil ? 6 : c.algorithm }
+        if let e = enclave { return e.recordAlgorithm }
+        return key.recordAlgorithm
+    }
+
+    /// Post-quantum: every algorithm but 1, 2 and 3.
+    public var isPostQuantum: Bool { recordAlgorithm >= 4 }
+
+    /// For a certificate next to a post-quantum key: the composite key field (§26.2), the
+    /// certificate's component (2 or 3, its chain as §13.5) then the ML-DSA one; nil otherwise.
+    func compositeKeyField() throws -> [UInt8]? {
+        guard let c = certificate, let pq = key.postQuantumComponent else { return nil }
+        var w = ByteWriter(capacity: 2 + c.chain.reduce(0) { $0 + 4 + $1.count })
+        w.u16(UInt16(c.chain.count))
+        for d in c.chain { w.u32(UInt32(d.count)); w.append(d) }
+        guard w.bytes.count <= XizComposite.maxComponentKey else {
+            throw XipperError.invalidArgument("the certificate chain is too long for a composite signature (\(w.bytes.count) bytes)")
+        }
+        return XizComposite.encodeKey([.init(id: c.algorithm, key: w.bytes), pq])
     }
 
     /// Signs `message` with the certificate's key when there is one, else with the Ed25519 key.
@@ -1183,8 +1223,15 @@ enum XizSignature {
             s.algorithm = r.algorithm
             if r.algorithm == 6 {
                 let v = XizComposite.verify(key: r.publicKey, signature: r.signature, message: m)
-                s.components = (try? XizComposite.parseKey(r.publicKey).map(\.id)) ?? []
+                let comps = (try? XizComposite.parseKey(r.publicKey)) ?? []
+                s.components = comps.map(\.id)
                 s.unknownComponents = v.unknown
+                // A certificate component: its chain and certificate, as for algorithms 2 and 3.
+                if let c = comps.first(where: { $0.id == XizComposite.ecdsaX509 || $0.id == XizComposite.rsaX509 }),
+                   let chain = XizComposite.chain(c.key), let leaf = chain.first {
+                    s.chain = chain
+                    s.certificate = XizCertificateInfo(leaf, chain: chain, at: ts?.time ?? s.time)
+                }
             }
             if r.algorithm == 2 || r.algorithm == 3 {
                 s.chain = r.chain
@@ -1202,10 +1249,18 @@ enum XizSignature {
                      previous: [UInt8]) throws -> Record {
         var r = Record(algorithm: signer.key.recordAlgorithm, publicKey: signer.key.recordKey, label: signer.label, time: Int64(Date().timeIntervalSince1970),
                        previous: previous, signature: [], token: [])
-        if let c = signer.certificate { r.algorithm = c.algorithm; r.chain = c.chain; r.publicKey = [] }
-        else if let e = signer.enclave { r.algorithm = 5; r.publicKey = e.recordKey }
+        let composite = try signer.compositeKeyField()
+        if let field = composite {
+            // A certificate and a post-quantum key (§26.2): both sign.
+            r.algorithm = 6; r.publicKey = field
+        }
+        else if let c = signer.certificate { r.algorithm = c.algorithm; r.chain = c.chain; r.publicKey = [] }
+        else if let e = signer.enclave { r.algorithm = e.recordAlgorithm; r.publicKey = e.recordKey }
         let m = message(archiveID: archiveID, segment: segment, directory: directory, previousFooter: previousFooter, r)
-        if signer.certificate != nil { r.signature = try signer.sign(m) }
+        if composite != nil {
+            r.signature = XizComposite.encodeSignature([try signer.sign(m), try signer.key.postQuantumComponentSignature(m)])
+        }
+        else if signer.certificate != nil { r.signature = try signer.sign(m) }
         else if let e = signer.enclave { r.signature = try e.recordSignature(m) }
         else { r.signature = try signer.key.recordSignature(m) }
         if let url = signer.timestampURL { r.token = try RFC3161.request(url, imprint: Xiz.sha256(r.signature), credentials: signer.timestampCredentials) }

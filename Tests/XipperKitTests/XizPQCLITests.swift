@@ -167,4 +167,35 @@ struct XizPQCLITests {
         #expect(zh.status == 0 && zh.out.contains("xizsigc1:") && zh.out.contains("(Ed25519 + ML-DSA-87)  signature valid, chain ok"), "\(zh.out)")
         #expect(try run(["list", "--identity", "hs.key", "h.xiz"], in: t.path, exe: z).status != 0)
     }
+
+    /// `keygen --signing --secure-enclave --level 5`: P-256 + ML-DSA-87 in the Secure Enclave, a
+    /// composite signature that xipper and libxiz verify; `--certificate` needs a known certificate.
+    @Test(.enabled(if: exe != nil && XizEnclaveAvailable.value), .timeLimit(.minutes(1)))
+    func enclaveHighLevel() throws {
+        let t = TempDir()
+        t.write("src/a.txt", "ciao\n")
+        let k = try run(["keygen", "--signing", "--secure-enclave", "--level", "5", "-o", "se.key"], in: t.path)
+        #expect(k.status == 0 && k.out.hasPrefix("xizsigc1"), "\(k.out)\(k.err)")
+        #expect(try run(["keygen", "--signing", "--secure-enclave", "--pq", "-o", "x.key"], in: t.path).status == 2)
+        let c = try run(["create", "-q", "-f", "xiz", "--sign", "se.key", "--signer", "Mac", "s.xiz", "src"], in: t.path)
+        #expect(c.status == 0, "\(c.err)")
+        let h = try run(["history", "s.xiz"], in: t.path)
+        #expect(h.status == 0 && h.out.contains("OK") && h.out.contains("(ECDSA P-256 + ML-DSA-87)"), "\(h.out)")
+        let n = try run(["create", "-q", "-f", "xiz", "--certificate", "no such certificate \(UUID().uuidString)", "n.xiz", "src"], in: t.path)
+        #expect(n.status != 0 && n.err.contains("no signing certificate"), "\(n.err)")
+        guard let z = Self.libxiz else { return }
+        let zh = try run(["history", "s.xiz"], in: t.path, exe: z)
+        #expect(zh.status == 0 && zh.out.contains("(P-256 + ML-DSA-87)  signature valid, chain ok"), "\(zh.out)")
+    }
+}
+
+/// Whether this Mac has a Secure Enclave (the CLI tests do not import XipperKit).
+enum XizEnclaveAvailable {
+    static let value: Bool = {
+        var size = 0
+        sysctlbyname("hw.optional.arm64", nil, &size, nil, 0)
+        var v: Int32 = 0
+        size = MemoryLayout<Int32>.size
+        return sysctlbyname("hw.optional.arm64", &v, &size, nil, 0) == 0 && v == 1
+    }()
 }

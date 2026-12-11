@@ -489,6 +489,11 @@ static int cmd_history(int argc, char **argv) {
                 printf("%s%s", i ? " + " : "", c <= 4 ? cn[c] : c == 16 ? "ML-DSA-65" : c == 17 ? "ML-DSA-87" : "?");
             }
             printf(")");
+            if (sg.chain_count) {
+                printf("  x509:");
+                for (int i = 0; i < 32; i++) printf("%02x", sg.certificate_sha256[i]);
+                printf(" (%u certificates, chain not checked)", sg.chain_count);
+            }
         } else if (sg.algorithm == 5) {
             printf("#%u  %s  %s  xizsigse1:", s, sg.label, date);
             for (int i = 0; i < 16; i++) printf("%02x", sg.key_sha256[i]);

@@ -1327,3 +1327,14 @@ signature  count × (u32 length (≤ 65536), signature bytes), in the key's orde
   (67 bytes). `xipper keygen --signing --pq --level 5`; libxiz verifies (mldsa-native 2.0.0,
   ML-DSA-87 verify only) and reports `components`, `component_count`, `unknown_components`.
 - Chained digest and time-stamp as in §13.5, over the whole signature field.
+- **Keys that never leave their device** (Xipper 3.7):
+  - *Certificate + post-quantum key*: components 2 or 3 (the certificate, on a smart card or in the
+    Keychain, as §13.5) and 16 or 17 (a hybrid or composite software key's ML-DSA part; its Ed25519 part
+    is not used). The certificate identifies the signer, as for algorithms 2 and 3; the chain is at most
+    65 535 bytes (one component key). `xipper create --certificate NAME --sign KEY`; libxiz reports its
+    `certificate_sha256` and `chain_count` as for algorithms 2 and 3.
+  - *Secure Enclave, high level*: components 4 and 17, both keys made and kept by the Secure Enclave
+    (CryptoKit `SecureEnclave.P256` and `SecureEnclave.MLDSA87`). Secret form `XIZ-SIGNING-KEY-SE-C-1-`
+    + base64url(u16 length (big-endian) ‖ P-256 blob ‖ ML-DSA-87 blob), as §23 with the second blob
+    ML-DSA-87's; useless on any other Mac. `xipper keygen --signing --secure-enclave --level 5`.
+  - The writer marks the archive 1.15 for any algorithm-6 record, as for the software composite key.

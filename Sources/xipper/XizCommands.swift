@@ -14,7 +14,8 @@ let xizUsage = """
                                   FILE (mode 600) or to the login Keychain under NAME (shared with
                                   the app); prints the public key. --signing --secure-enclave: a key
                                   made and kept in this Mac's Secure Enclave (P-256 + ML-DSA-65,
-                                  XIZ 1.13, read by Xipper 3.3+): it cannot be copied and is lost
+                                  XIZ 1.13, read by Xipper 3.3+; with --level 5 P-256 + ML-DSA-87,
+                                  XIZ 1.15, read by Xipper 3.7+): it cannot be copied and is lost
                                   with the Mac
   info    [--json] <archive.xiz>  who can open it (recipients, custodians, key files), password
                                   parameters, signatures and the post-quantum status: "complete"
@@ -37,6 +38,9 @@ XIZ access and signatures (create, edit, and everything that opens an archive):
       --require-pq           create: refuse X25519 recipients and custodians (post-quantum only)
       --identity FILE        an XIZ identity to open archives with (repeatable); keychain:NAME takes
                              it from the Keychain, keychain:* takes all of them
+      --certificate NAME     sign with this certificate (Keychain or smart card, see `sig certificates`);
+                             with --sign and a post-quantum key both sign, as a composite signature
+                             (XIZ 1.15, read by Xipper 3.7+)
       --sign FILE            sign the archive (create) or the change (edit) with this signing key
                              (keychain:NAME: from the Keychain); also for aar: a signed, not encrypted
                              Apple Archive (AEA, ECDSA P-256 key derived from this one)
@@ -77,8 +81,23 @@ XIZ access and signatures (create, edit, and everything that opens an archive):
 }
 
 @MainActor func xizSigner() -> XizSigner? {
+    // A certificate (Keychain, smart card) signs alone (algorithm 2 or 3) or, with --sign and a
+    // post-quantum key, together with it as a composite signature (XIZ 1.15, §26.2).
+    var certificate: XizCertificateSigner?
+    if let name = value("--certificate") {
+        guard let id = XizCertificateSigner.identity(named: name) else { fail("no signing certificate \"\(name)\" (see: xipper sig certificates)") }
+        do { certificate = try XizCertificateSigner(identity: id) } catch { fail("\(name): \(error)") }
+    }
     guard let path = value("--sign") else {
-        if value("--timestamp") != nil { fail("--timestamp needs --sign", code: 2) }
+        if let certificate {
+            var url: URL?
+            if let t = value("--timestamp") {
+                guard let u = URL(string: t), u.scheme == "https" || u.scheme == "http" else { fail("invalid time-stamp URL \(t)", code: 2) }
+                url = u
+            }
+            return XizSigner(key: XizSigningKey(), label: value("--signer") ?? certificate.subject, timestampURL: url, certificate: certificate)
+        }
+        if value("--timestamp") != nil { fail("--timestamp needs --sign or --certificate", code: 2) }
         return nil
     }
     let text: String
@@ -94,7 +113,13 @@ XIZ access and signatures (create, edit, and everything that opens an archive):
         guard let u = URL(string: t), u.scheme == "https" || u.scheme == "http" else { fail("invalid time-stamp URL \(t)", code: 2) }
         url = u
     }
-    do { return try XizSigner(secretText: text, label: value("--signer") ?? NSFullUserName(), timestampURL: url) } catch { fail("\(path): \(error)") }
+    guard let certificate else {
+        do { return try XizSigner(secretText: text, label: value("--signer") ?? NSFullUserName(), timestampURL: url) } catch { fail("\(path): \(error)") }
+    }
+    let key: XizSigningKey
+    do { key = try XizSigningKey(secretText: text) } catch { fail("\(path): with --certificate, --sign takes a post-quantum key (not a Secure Enclave one): \(error)") }
+    guard key.isPostQuantum || key.isHighLevel else { fail("with --certificate, --sign takes a post-quantum key (xizsigpq1 or xizsigc1): an Ed25519 key adds nothing", code: 2) }
+    return XizSigner(key: key, label: value("--signer") ?? certificate.subject, timestampURL: url, certificate: certificate)
 }
 
 /// An access policy from JSON. Passwords never sit in the file: `password_env` names an
@@ -150,11 +175,11 @@ XIZ access and signatures (create, edit, and everything that opens an archive):
     let level = value("--level") ?? "3"
     guard level == "3" || level == "5" else { fail("keygen --level is 3 (default) or 5", code: 2) }
     let high = level == "5"
-    if high && !flag("--pq") { fail("--level 5 is for post-quantum keys: add --pq", code: 2) }
+    if high && !flag("--pq") && !flag("--secure-enclave") { fail("--level 5 is for post-quantum keys: add --pq", code: 2) }
     if flag("--secure-enclave") {
-        guard flag("--signing"), !flag("--pq") else { fail("--secure-enclave is for signing keys (--signing), without --pq", code: 2) }
+        guard flag("--signing"), !flag("--pq") else { fail("--secure-enclave is for signing keys (--signing), without --pq (always post-quantum)", code: 2) }
         if let name = value("--keychain") {
-            do { print(try XizKeychain.generateEnclaveSigningKey(name: name)); exit(0) } catch { fail("\(error)") }
+            do { print(try XizKeychain.generateEnclaveSigningKey(name: name, highLevel: high)); exit(0) } catch { fail("\(error)") }
         }
     }
     if let name = value("--keychain") {
@@ -170,7 +195,7 @@ XIZ access and signatures (create, edit, and everything that opens an archive):
     let signing = flag("--signing")
     if flag("--secure-enclave") {
         do {
-            let k = try XizEnclaveSigningKey()
+            let k = try XizEnclaveSigningKey(highLevel: high)
             let fd = open(out, O_WRONLY | O_CREAT | O_EXCL, 0o600)
             guard fd >= 0 else { fail("cannot create \(out)") }
             let t = k.fileText

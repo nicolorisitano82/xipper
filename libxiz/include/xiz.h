@@ -457,7 +457,7 @@ typedef struct xiz_signature {
     int algorithm;               /* 1 Ed25519, 2 ECDSA P-256 + X.509, 3 RSA PKCS#1 v1.5 + X.509,
                                     4 hybrid Ed25519 + ML-DSA-65 (§22), 5 Secure Enclave P-256 +
                                     ML-DSA-65 (§23), 6 composite (XIZ 1.15, §26.2) */
-    uint8_t certificate_sha256[32]; /* algorithms 2, 3: SHA-256 of the signer certificate (DER) */
+    uint8_t certificate_sha256[32]; /* algorithms 2, 3 and a composite with component 2 or 3: SHA-256 of the signer certificate (DER) */
     uint32_t chain_count;        /* certificates in the record; the chain is not validated by libxiz */
     uint8_t key_sha256[32];      /* algorithms 4, 5, 6: SHA-256 of the whole key (its fingerprint) */
     int unknown_algorithm;       /* signed with an algorithm this libxiz does not know: not verified */

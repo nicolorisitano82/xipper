@@ -8,6 +8,7 @@ struct KeysSettings: View {
     @State private var identities = XizKeychain.list(.identity)
     @State private var signingKeys = XizKeychain.list(.signing)
     @State private var defaultKey = KeyVault.defaultSigningKey
+    @State private var companion = KeyVault.certificateCompanionKey
     @State private var signerName = KeyVault.signerName
     @State private var timestamp = KeyVault.timestampURL?.absoluteString ?? ""
     @AppStorage(PrefKey.xizSignEdits) private var signEdits = true
@@ -45,6 +46,7 @@ struct KeysSettings: View {
                         if XizEnclaveSigningKey.isAvailable {
                             Divider()
                             Button("Nel Secure Enclave (non copiabile)…") { createEnclave() }
+                            Button("Nel Secure Enclave, livello alto (ML-DSA-87, Xipper 3.7)…") { createEnclave(highLevel: true) }
                         }
                     } primaryAction: {
                         create(.signing)
@@ -61,6 +63,15 @@ struct KeysSettings: View {
                     }
                 }
                 .onChange(of: defaultKey) { _, v in KeyVault.defaultSigningKey = v }
+                if defaultKey.hasPrefix(KeyVault.certificatePrefix) {
+                    Picker("Insieme al certificato firma anche", selection: $companion) {
+                        Text("Nessuna chiave (solo il certificato)").tag("")
+                        ForEach(signingKeys.filter { !$0.isSecureEnclave && ($0.publicKey.hasPrefix("xizsigpq1") || $0.publicKey.hasPrefix("xizsigc1")) }) {
+                            Text($0.name).tag($0.name)
+                        }
+                    }
+                    .onChange(of: companion) { _, v in KeyVault.certificateCompanionKey = v }
+                }
                 Toggle("Firma anche le modifiche agli archivi firmati", isOn: $signEdits)
                     .disabled(defaultKey.isEmpty)
                 TextField("Nome nelle firme", text: $signerName)
@@ -70,7 +81,7 @@ struct KeysSettings: View {
             } header: {
                 Text("Chiavi di firma")
             } footer: {
-                Text("Con una chiave di firma, ogni archivio XIZ e ogni modifica portano la tua firma: chiunque può verificare chi ha cambiato cosa e quando. Le chiavi post-quantum (xizsigpq1…) firmano insieme con Ed25519 e ML-DSA-65: la firma regge finché regge uno dei due, anche contro i computer quantistici futuri; per verificarla serve Xipper 3.2 o successivo. Una chiave nel Secure Enclave (xizsigse1…) non esce mai da questo Mac: nessuno può copiarla, ma si perde con il Mac; per verificarla serve Xipper 3.3. Con un certificato (anche su smart card) la firma porta il tuo nome certificato. La marca temporale (RFC 3161) è facoltativa ed è l'unico caso in cui Xipper contatta un server per firmare.")
+                Text("Con una chiave di firma, ogni archivio XIZ e ogni modifica portano la tua firma: chiunque può verificare chi ha cambiato cosa e quando. Le chiavi post-quantum (xizsigpq1…) firmano insieme con Ed25519 e ML-DSA-65: la firma regge finché regge uno dei due, anche contro i computer quantistici futuri; per verificarla serve Xipper 3.2 o successivo. Una chiave nel Secure Enclave (xizsigse1…) non esce mai da questo Mac: nessuno può copiarla, ma si perde con il Mac; per verificarla serve Xipper 3.3. Con un certificato (anche su smart card) la firma porta il tuo nome certificato; affiancandogli una chiave post-quantum, ogni firma porta entrambe e regge anche contro i computer quantistici futuri (serve Xipper 3.7 per verificarla). La marca temporale (RFC 3161) è facoltativa ed è l'unico caso in cui Xipper contatta un server per firmare.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             if let message {
@@ -89,8 +100,8 @@ struct KeysSettings: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
                         Text(item.name)
-                        if item.publicKey.hasPrefix(XizEnclaveSigningKey.publicPrefix) {
-                            Text("Secure Enclave").font(.caption2).foregroundStyle(.secondary)
+                        if item.isSecureEnclave {
+                            Text(item.publicKey.hasPrefix("xizsigc1") ? "Secure Enclave, livello alto" : "Secure Enclave").font(.caption2).foregroundStyle(.secondary)
                                 .padding(.horizontal, 5).padding(.vertical, 1)
                                 .background(.quaternary, in: Capsule())
                         } else if item.publicKey.hasPrefix("xizkem1") || item.publicKey.hasPrefix("xizsigc1") {
@@ -114,7 +125,7 @@ struct KeysSettings: View {
                 }
                 .buttonStyle(.touchIcon).help("Copia chiave pubblica")
                 Menu {
-                    if !item.publicKey.hasPrefix(XizEnclaveSigningKey.publicPrefix) {
+                    if !item.isSecureEnclave {
                         Button("Esporta…") { export(kind, item.name) }
                         Divider()
                     }
@@ -133,6 +144,7 @@ struct KeysSettings: View {
         signingKeys = XizKeychain.list(.signing)
         certificates = KeyVault.signingCertificates()
         if !signingKeys.contains(where: { $0.name == defaultKey }) && !defaultKey.hasPrefix(KeyVault.certificatePrefix) { defaultKey = "" }
+        if !companion.isEmpty && !signingKeys.contains(where: { $0.name == companion }) { companion = ""; KeyVault.certificateCompanionKey = "" }
     }
 
     private func create(_ kind: XizKeychain.Kind, postQuantum: Bool = true, highLevel: Bool = false) {
@@ -149,16 +161,19 @@ struct KeysSettings: View {
     }
 
     /// A signing key made inside the Secure Enclave, after saying what that means.
-    private func createEnclave() {
+    private func createEnclave(highLevel: Bool = false) {
         let alert = NSAlert()
         alert.messageText = String(localized: "Chiave di firma nel Secure Enclave")
         alert.informativeText = String(localized: "La chiave nasce nel Secure Enclave di questo Mac e non ne esce mai: nessuno può copiarla, nemmeno tu. Se il Mac si rompe, viene inizializzato o sostituito, la chiave è persa: le firme già fatte restano verificabili, ma non potrai firmare altro con lei. Firma insieme con P-256 e ML-DSA-65 (post-quantum); per verificare serve Xipper 3.3 o successivo.")
+        if highLevel {
+            alert.informativeText = String(localized: "La chiave nasce nel Secure Enclave di questo Mac e non ne esce mai: nessuno può copiarla, nemmeno tu. Se il Mac si rompe, viene inizializzato o sostituito, la chiave è persa: le firme già fatte restano verificabili, ma non potrai firmare altro con lei. Firma insieme con P-256 e ML-DSA-87 (post-quantum, livello alto); per verificare serve Xipper 3.7 o successivo.")
+        }
         alert.addButton(withTitle: String(localized: "Crea"))
         alert.addButton(withTitle: String(localized: "Annulla"))
         guard alert.runModal() == .alertFirstButtonReturn,
               let name = KeysSettings.askName(String(localized: "Nuova chiave di firma"), default: String(localized: "Firma di \(NSFullUserName()) (questo Mac)")) else { return }
         do {
-            try XizKeychain.generateEnclaveSigningKey(name: name)
+            try XizKeychain.generateEnclaveSigningKey(name: name, highLevel: highLevel)
             if defaultKey.isEmpty { defaultKey = name }
             message = String(localized: "«\(name)» creata nel Secure Enclave.")
         } catch {
