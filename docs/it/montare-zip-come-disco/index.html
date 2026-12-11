@@ -30,184 +30,173 @@
 <meta name="twitter:description" content="Monta ZIP, 7z e altri archivi come volumi nel Finder di macOS, modifica i file sul posto e salva le modifiche all&#x27;espulsione. Senza estensioni del kernel.">
 <meta name="twitter:image" content="https://nicolorisitano82.github.io/xipper/screenshots/archivio.png">
 <style>
+@layer site, theme, utilities;
+@layer site {
   :root {
-    --bg: #fbfbfd;
+    --bg: #f4f6fb;
     --surface: #ffffff;
-    --surface-2: #f2f3f7;
-    --text: #1d1d1f;
-    --muted: #5f6370;
-    --border: #e3e5ec;
-    --accent: #2f6bff;
+    --surface-2: #eef1f7;
+    --text: #15171c;
+    --muted: #5b6172;
+    --border: rgba(20, 30, 60, .10);
+    --accent: #2563eb;
     --accent-ink: #ffffff;
-    --accent-soft: #e8efff;
-    --code-bg: #f2f3f7;
-    --shadow: 0 1px 2px rgba(20, 25, 40, .06), 0 12px 32px rgba(20, 25, 40, .08);
+    --accent-soft: #e5edff;
+    --code-bg: #0f1218;
+    --code-text: #e7e9ef;
+    --shadow: 0 1px 2px rgba(20, 25, 40, .06), 0 24px 60px rgba(20, 25, 40, .14);
+    --a1: #4f8cff; --a2: #8b5cf6; --a3: #22d3ee; --a4: #f472b6; --a5: #fbbf24;
+    --aurora-alpha: .55;
+    color-scheme: light dark;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
-      --bg: #0f1115;
-      --surface: #171a21;
-      --surface-2: #1d2129;
-      --text: #ececf1;
-      --muted: #a1a6b3;
-      --border: #2a2f3a;
+      --bg: #0b0d12;
+      --surface: #151922;
+      --surface-2: #1b2029;
+      --text: #eceef3;
+      --muted: #9aa1b2;
+      --border: rgba(255, 255, 255, .09);
       --accent: #6f9bff;
       --accent-ink: #0b1020;
-      --accent-soft: #1b2540;
-      --code-bg: #1d2129;
-      --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 12px 32px rgba(0, 0, 0, .35);
+      --accent-soft: #1a2340;
+      --code-bg: #0a0c10;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 24px 60px rgba(0, 0, 0, .5);
+      --aurora-alpha: .38;
     }
   }
   :root[data-theme="dark"] {
-    --bg: #0f1115;
-    --surface: #171a21;
-    --surface-2: #1d2129;
-    --text: #ececf1;
-    --muted: #a1a6b3;
-    --border: #2a2f3a;
-    --accent: #6f9bff;
-    --accent-ink: #0b1020;
-    --accent-soft: #1b2540;
-    --code-bg: #1d2129;
-    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 12px 32px rgba(0, 0, 0, .35);
+    --bg: #0b0d12; --surface: #151922; --surface-2: #1b2029; --text: #eceef3; --muted: #9aa1b2;
+    --border: rgba(255, 255, 255, .09); --accent: #6f9bff; --accent-ink: #0b1020; --accent-soft: #1a2340;
+    --code-bg: #0a0c10; --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 24px 60px rgba(0, 0, 0, .5); --aurora-alpha: .38;
   }
 
   * { box-sizing: border-box; }
-  html { -webkit-text-size-adjust: 100%; }
+  html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 72px; }
   body {
     margin: 0;
     background: var(--bg);
     color: var(--text);
-    font: 17px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font: 17px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
   }
   a { color: var(--accent); text-decoration: none; }
   a:hover { text-decoration: underline; }
-  code {
-    font: .88em/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-    background: var(--code-bg);
-    padding: .1em .35em;
-    border-radius: 5px;
-  }
-  pre {
-    margin: 0;
-    background: var(--code-bg);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 16px 18px;
-    overflow-x: auto;
-    font: 14px/1.6 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  }
-  pre code { background: none; padding: 0; font-size: inherit; }
-  .prompt { color: var(--muted); user-select: none; }
-  .comment { color: var(--muted); }
+  img { max-width: 100%; height: auto; display: block; }
+  code { font: .9em ui-monospace, "SF Mono", Menlo, monospace; background: var(--surface-2); padding: .1em .35em; border-radius: 6px; }
+  h1, h2, h3 { letter-spacing: -.02em; line-height: 1.12; margin: 0; }
+  h2 { font-size: clamp(28px, 4.2vw, 42px); margin-bottom: 12px; }
+  h3 { font-size: 18px; margin-bottom: 6px; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; position: relative; }
+  section { padding: 88px 0; position: relative; }
+  .sub { color: var(--muted); font-size: 19px; max-width: 720px; margin: 0 0 36px; }
+  .lead { font-size: clamp(18px, 2.2vw, 22px); color: var(--muted); max-width: 760px; }
 
-  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 16px; }
-  @media (min-width: 720px) { .wrap { padding: 0 32px; } }
-
-  header.top {
-    position: sticky; top: 0; z-index: 10;
-    background: color-mix(in srgb, var(--bg) 85%, transparent);
-    backdrop-filter: saturate(180%) blur(12px);
-    -webkit-backdrop-filter: saturate(180%) blur(12px);
-    border-bottom: 1px solid var(--border);
+  /* Colour for the glass to bend: radial gradients only (the glass paints them, not filters). */
+  .aurora { position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: var(--aurora-alpha);
+    background:
+      radial-gradient(38% 46% at 18% 22%, var(--a1) 0%, transparent 70%),
+      radial-gradient(34% 40% at 82% 18%, var(--a2) 0%, transparent 70%),
+      radial-gradient(30% 36% at 70% 78%, var(--a3) 0%, transparent 70%),
+      radial-gradient(28% 34% at 26% 82%, var(--a4) 0%, transparent 70%),
+      radial-gradient(22% 26% at 50% 50%, var(--a5) 0%, transparent 70%);
   }
-  header.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 56px; gap: 16px; }
-  .brand { font-weight: 700; font-size: 18px; color: var(--text); letter-spacing: -.01em; }
+  .aurora.soft { opacity: calc(var(--aurora-alpha) * .7); }
+  section > .wrap, .hero > .wrap { z-index: 1; }
+
+  /* Header */
+  header.top { position: sticky; top: 0; z-index: 50; backdrop-filter: saturate(180%) blur(18px); -webkit-backdrop-filter: saturate(180%) blur(18px);
+    background: color-mix(in srgb, var(--bg) 72%, transparent); border-bottom: 1px solid var(--border); }
+  header.top .wrap { display: flex; align-items: center; gap: 16px; height: 60px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: var(--text); }
+  .brand img { width: 28px; height: 28px; }
   .brand:hover { text-decoration: none; }
-  nav.links { display: flex; gap: 20px; font-size: 15px; }
+  nav.links { margin-left: auto; display: flex; align-items: center; gap: 22px; font-size: 15px; }
   nav.links a { color: var(--muted); }
   nav.links a:hover { color: var(--text); text-decoration: none; }
-  @media (max-width: 600px) { nav.links .opt { display: none; } }
+  @media (max-width: 860px) { nav.links .opt { display: none; } }
 
-  .hero { padding: 72px 0 40px; text-align: center; }
-  .hero h1 {
-    font-size: clamp(34px, 6vw, 56px);
-    line-height: 1.08;
-    letter-spacing: -.025em;
-    margin: 0 auto 18px;
-    max-width: 16ch;
-  }
-  .hero p.lead {
-    font-size: clamp(17px, 2.2vw, 20px);
-    color: var(--muted);
-    max-width: 640px;
-    margin: 0 auto 28px;
-  }
-  .cta { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
-  .btn {
-    display: inline-flex; align-items: center; gap: 8px;
-    padding: 12px 22px; border-radius: 999px;
-    font-weight: 600; font-size: 16px;
-    border: 1px solid var(--border);
-    background: var(--surface); color: var(--text);
-  }
-  .btn:hover { text-decoration: none; border-color: var(--muted); }
-  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-  .btn.primary:hover { filter: brightness(1.06); }
-  .meta { margin-top: 16px; font-size: 14px; color: var(--muted); }
+  /* Buttons: plain links before the glass takes over (and without WebGL2). */
+  .btn { display: inline-flex; align-items: center; justify-content: center; height: 48px; padding: 0 24px; border-radius: 999px;
+    font-weight: 600; font-size: 15px; border: 1px solid var(--border); background: color-mix(in srgb, var(--surface) 70%, transparent); color: var(--text); }
+  .btn.primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+  .btn:hover { text-decoration: none; }
+  .btn.small { height: 40px; padding: 0 18px; font-size: 14px; }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; margin: 28px 0 18px; }
+  .glass-island { display: contents; }
+  .glass-inner { background: none !important; border: 0 !important; padding: 0 !important; height: auto !important; border-radius: 0 !important; box-shadow: none !important; }
 
-  .shot { margin: 40px auto 0; max-width: 1000px; }
-  .shot img, .gallery img {
-    width: 100%; height: auto; display: block;
-    border-radius: 12px;
-    box-shadow: var(--shadow);
-    border: 1px solid var(--border);
-    background: var(--surface);
-  }
+  /* Hero */
+  .hero { position: relative; padding: 72px 0 56px; overflow: hidden; }
+  .hero .wrap { text-align: center; }
+  .hero h1 { font-size: clamp(40px, 7.4vw, 76px); margin: 18px auto 18px; max-width: 900px; letter-spacing: -.035em; }
+  .hero .lead { margin: 0 auto; }
+  .hero .cta { justify-content: center; }
+  .pill { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); }
+  .meta { color: var(--muted); font-size: 14px; margin: 0; }
+  .shot { margin: 48px auto 0; max-width: 1040px; border-radius: 18px; overflow: hidden; box-shadow: var(--shadow); border: 1px solid var(--border); }
 
-  section { padding: 64px 0; }
-  section + section { border-top: 1px solid var(--border); }
-  h2 {
-    font-size: clamp(26px, 3.6vw, 34px);
-    letter-spacing: -.02em;
-    line-height: 1.15;
-    margin: 0 0 10px;
-  }
-  .sub { color: var(--muted); margin: 0 0 32px; max-width: 680px; }
-
-  .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
-  .card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 20px 22px;
-  }
-  .card h3 { margin: 0 0 6px; font-size: 17px; letter-spacing: -.005em; }
-  .card p { margin: 0; color: var(--muted); font-size: 15.5px; }
-
-  .formats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
-  .chip {
-    font-size: 14px; padding: 5px 12px; border-radius: 999px;
-    background: var(--accent-soft); color: var(--text);
-    border: 1px solid var(--border);
-  }
-
-  .split { display: grid; gap: 32px; align-items: center; }
-  @media (min-width: 860px) { .split { grid-template-columns: 1fr 1fr; } }
-  ul.list { margin: 0; padding: 0; list-style: none; }
-  ul.list li { padding: 10px 0; border-bottom: 1px solid var(--border); }
-  ul.list li:last-child { border-bottom: 0; }
-  ul.list strong { display: block; }
-  ul.list span { color: var(--muted); font-size: 15.5px; }
-
-  .gallery { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
-  .gallery figure { margin: 0; }
-  .gallery figcaption { margin-top: 10px; font-size: 14px; color: var(--muted); text-align: center; }
-
-  .stat { display: flex; gap: 24px; flex-wrap: wrap; margin: 8px 0 28px; }
-  .stat div { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px 20px; min-width: 200px; flex: 1; }
-  .stat b { display: block; font-size: 30px; letter-spacing: -.02em; }
+  /* Stats over colour */
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; max-width: 720px; margin: 48px auto 0; }
+  .stat { padding: 22px 24px; border-radius: 22px; background: color-mix(in srgb, var(--surface) 80%, transparent); border: 1px solid var(--border); text-align: left; }
+  .stat b { display: block; font-size: 40px; letter-spacing: -.03em; line-height: 1; }
   .stat small { color: var(--muted); font-size: 14px; }
 
-  ol.steps { padding-left: 20px; margin: 0 0 20px; }
-  ol.steps li { margin-bottom: 10px; }
+  /* Cards */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+  .card { padding: 24px; border-radius: 22px; background: color-mix(in srgb, var(--surface) 82%, transparent); border: 1px solid var(--border); height: 100%; }
+  .card p, .glass-card-body p { margin: 0; color: var(--muted); font-size: 15.5px; }
+  .card .ico { font-size: 22px; margin-bottom: 10px; }
+  .formats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 32px; }
+  .chip { font-size: 13.5px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); background: color-mix(in srgb, var(--surface) 75%, transparent); }
 
-  footer { padding: 40px 0 56px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--border); }
-  footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 24px; justify-content: space-between; }
-  footer nav { display: flex; flex-wrap: wrap; gap: 16px; }
+  /* Two columns */
+  .split { display: grid; grid-template-columns: 1.05fr .95fr; gap: 56px; align-items: center; }
+  @media (max-width: 900px) { .split { grid-template-columns: 1fr; gap: 32px; } }
+  .list { list-style: none; padding: 0; margin: 0; display: grid; gap: 18px; }
+  .list li { display: grid; gap: 2px; padding-left: 18px; border-left: 3px solid var(--accent); }
+  .list span { color: var(--muted); font-size: 15.5px; }
+  figure { margin: 0; }
+  figure img { border-radius: 16px; box-shadow: var(--shadow); border: 1px solid var(--border); }
+  figcaption { color: var(--muted); font-size: 14px; margin-top: 10px; text-align: center; }
+  .gallery { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  @media (max-width: 760px) { .gallery { grid-template-columns: 1fr; } }
+
+  /* Code and tabs */
+  pre { margin: 0; background: var(--code-bg); color: var(--code-text); border-radius: 18px; padding: 20px 22px; overflow-x: auto;
+    font: 14px/1.65 ui-monospace, "SF Mono", Menlo, monospace; box-shadow: var(--shadow); }
+  pre code { background: none; padding: 0; color: inherit; font: inherit; }
+  .comment { color: #8b93a7; }
+  .prompt { color: #7dd3fc; user-select: none; }
+  [data-glass="tabs"] > [data-tab] { margin-bottom: 18px; }
+  [data-glass="tabs"] > [data-tab]::before { content: attr(data-tab); display: block; font-weight: 600; font-size: 14px; color: var(--muted); margin: 0 0 8px; }
+  .glass-tabs { display: grid; gap: 16px; justify-items: start; }
+  .glass-tab-panel { width: 100%; }
+  .steps { padding-left: 20px; margin: 0; display: grid; gap: 10px; }
+
+  /* Forensic band */
+  .band { border-radius: 28px; padding: 40px; position: relative; overflow: hidden; border: 1px solid var(--border); background: var(--surface); }
+  .band .wrap-in { position: relative; z-index: 1; display: grid; grid-template-columns: 1.4fr 1fr; gap: 32px; align-items: center; }
+  @media (max-width: 860px) { .band { padding: 28px 22px; } .band .wrap-in { grid-template-columns: 1fr; } }
+  .band h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  .betatag { font-size: 13px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; background: #ffb020; color: #1d1300; }
+
+  /* Guides and FAQ (generated by scripts/make-site.py) */
+  .faq details { border: 1px solid var(--border); border-radius: 16px; padding: 14px 18px; margin: 10px 0; background: var(--surface); }
+  .faq summary { cursor: pointer; font-weight: 600; }
+  .faq details p { margin: 10px 0 0; color: var(--muted); }
+
+  footer { border-top: 1px solid var(--border); padding: 32px 0 48px; color: var(--muted); font-size: 14px; }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 16px 28px; justify-content: space-between; }
+  footer nav { display: flex; flex-wrap: wrap; gap: 8px 18px; }
   footer a { color: var(--muted); }
+  @media (max-width: 600px) { section { padding: 64px 0; } .hero { padding-top: 48px; } }
+}
 </style>
 <style>
+  .guide-hero { position: absolute; left: 0; right: 0; top: 60px; height: 420px; padding: 0; overflow: hidden; z-index: 0; }
+  .guide { position: relative; z-index: 1; }
   .crumbs { font-size: 14px; color: var(--muted); margin: 28px 0 0; }
   .crumbs a { color: var(--muted); }
   .guide h1 { font-size: clamp(30px, 5vw, 44px); line-height: 1.12; margin: 12px 0 16px; letter-spacing: -.02em; }
@@ -224,10 +213,12 @@
   .guides-list small { display: block; color: var(--muted); margin-top: 4px; font-size: 13px; line-height: 1.4; }
   .ctabox { margin: 48px 0; padding: 24px; border-radius: 16px; background: var(--accent-soft); }
   .ctabox p { margin: 0 0 14px; }
-  .badge { display: inline-block; vertical-align: middle; font-size: 14px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+  .badge[data-glass] { display: inline-block; vertical-align: middle; font-size: 14px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
            padding: 4px 10px; border-radius: 999px; background: #ffb020; color: #1d1300; margin-left: 8px; }
   .beta { border: 1px solid #ffb020; border-radius: 12px; padding: 12px 16px; background: rgba(255, 176, 32, .12); font-size: 15px !important; }
 </style>
+<link rel="stylesheet" href="../../assets/glass/glass.css">
+<script type="module" src="../../assets/glass/glass.js"></script>
 <script type="application/ld+json">
 {
  "@context": "https://schema.org",
@@ -337,16 +328,17 @@
 <!-- Generated by scripts/make-site.py: edit the script, not this file. -->
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="https://nicolorisitano82.github.io/xipper/it/">Xipper</a>
+    <a class="brand" href="https://nicolorisitano82.github.io/xipper/it/"><img src="https://nicolorisitano82.github.io/xipper/assets/favicon-32.png" width="28" height="28" alt="">Xipper</a>
     <nav class="links">
       <a class="opt" href="https://nicolorisitano82.github.io/xipper/it/#guides">Guide</a>
       <a class="opt" href="https://nicolorisitano82.github.io/xipper/" hreflang="en" lang="en">English</a>
-      <a href="https://github.com/nicolorisitano82/xipper/releases/latest">Scarica</a>
-      <a href="https://github.com/nicolorisitano82/xipper">GitHub</a>
+      <a class="opt" href="https://github.com/nicolorisitano82/xipper">GitHub</a>
+      <a class="btn small primary" data-glass="button" data-material="tinted" data-size="md" data-class="bg-blue-600 text-white" href="https://github.com/nicolorisitano82/xipper/releases/latest">Scarica</a>
     </nav>
   </div>
 </header>
 <main>
+  <div class="hero guide-hero"><div class="aurora soft"></div></div>
   <div class="wrap guide">
     <nav class="crumbs" aria-label="Breadcrumb"><a href="https://nicolorisitano82.github.io/xipper/it/">Xipper</a> › Montare un archivio come volume nel Finder · <a href="https://nicolorisitano82.github.io/xipper/mount-zip-as-volume/" hreflang="en" lang="en">English</a></nav>
     <article>
@@ -354,8 +346,8 @@
       
       <p class="lead">A volte non vuoi estrarre un archivio: vuoi aprirlo come un disco, cambiare un file e rimetterlo dentro. Xipper monta gli archivi come volumi, senza estensioni del kernel.</p>
       <div class="cta">
-        <a class="btn primary" href="https://github.com/nicolorisitano82/xipper/releases/latest">Scarica per macOS</a>
-        <a class="btn" href="https://github.com/nicolorisitano82/xipper">GitHub</a>
+        <a class="btn primary" data-glass="button" data-material="tinted" data-class="bg-blue-600 text-white" href="https://github.com/nicolorisitano82/xipper/releases/latest">Scarica per macOS</a>
+        <a class="btn" data-glass="button" href="https://github.com/nicolorisitano82/xipper">GitHub</a>
       </div>
 <h2>Come funziona</h2>
 <p>Premi <strong>Monta</strong> in Xipper, oppure nel Finder scegli Xipper › <strong>Monta come volume</strong>. L'archivio compare in <code>/Volumes</code> e nella barra laterale del Finder. Apri, modifica, aggiungi ed elimina file con qualsiasi app.</p>
@@ -367,7 +359,7 @@
 <details><summary>Serve macFUSE?</summary><p>No. Xipper usa un volume WebDAV locale, supportato da macOS senza installare nulla.</p></details>
 </section>
     </article>
-    <div class="ctabox"><p>Xipper è gratuito, open source e nativo per Apple Silicon. macOS 26+, M1 o successivi.</p><a class="btn primary" href="https://github.com/nicolorisitano82/xipper/releases/latest">Scarica per macOS</a></div>
+    <div class="ctabox"><p>Xipper è gratuito, open source e nativo per Apple Silicon. macOS 26+, M1 o successivi.</p><a class="btn primary" data-glass="button" data-material="tinted" data-class="bg-blue-600 text-white" href="https://github.com/nicolorisitano82/xipper/releases/latest">Scarica per macOS</a></div>
     <h2>Guide correlate</h2>
 <ul class="guides-list">
 <li><a href="https://nicolorisitano82.github.io/xipper/it/alternativa-utility-archivio/"><strong>Un&#x27;alternativa gratuita a Utility Archivio per Mac</strong><small>Alternativa gratuita e nativa a Utility Archivio, The Unarchiver, Keka e BetterZip: 7z, RAR, tar.zst, password, modifica, riparazione PAR2, Finder.</small></a></li>

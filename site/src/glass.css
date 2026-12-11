@@ -1,0 +1,8 @@
+/* Tailwind utilities only: no preflight, so the pages keep their own base styles. */
+@layer theme, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@source "./";
+@source "../../docs/index.html";
+@source "../../docs/it/index.html";
+@source "../../scripts/make-site.py";
