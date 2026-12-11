@@ -230,7 +230,7 @@
    "applicationCategory": "UtilitiesApplication",
    "applicationSubCategory": "File archiver",
    "operatingSystem": "macOS 26 or later (Apple Silicon)",
-   "softwareVersion": "3.5.3",
+   "softwareVersion": "3.7.0",
    "downloadUrl": "https://github.com/nicolorisitano82/xipper/releases/latest",
    "installUrl": "https://github.com/nicolorisitano82/xipper/releases/latest",
    "url": "https://nicolorisitano82.github.io/xipper/",
@@ -360,7 +360,7 @@
 <h2>What XIZ can do</h2>
 <ul><li><strong>Per-folder access:</strong> several recipients, each with a password or a public key (X25519, post-quantum X-Wing or, from Xipper 3.7, ML-KEM-1024 + X25519 at NIST level 5). Keys live in the Keychain and unlock with Touch ID; from 3.7 an identity can also live in the Mac's Secure Enclave (ML-KEM-1024 + P-256), where it can't be copied and only that Mac opens what's sent to it.</li><li><strong>Post-quantum status:</strong> from Xipper 3.7, Xipper, <code>xiz</code> and the Windows app tell you whether an archive resists a future quantum computer (complete, partial or classical), warn about classic keys and, with <em>Post-quantum only</em>, refuse them.</li><li><strong>k-of-n unlock:</strong> a folder opens only when, for example, 2 of 3 holders unlock it together (Shamir secret sharing).</li><li><strong>Signed history:</strong> every change is signed (Ed25519, optionally with ML-DSA-65 or, from Xipper 3.7, ML-DSA-87), chained to the previous one and optionally timestamped (RFC 3161). From 3.7 a certificate, a smart card or a Secure Enclave key can sign together with ML-DSA, as one composite post-quantum signature. Anyone can check it without the password.</li><li><strong>Proof of one file:</strong> prove a file belongs to a signed archive without handing over the rest (Merkle tree, RFC 6962).</li><li><strong>Erasure:</strong> each file has its own key; destroying it makes the file unreadable in every version.</li><li><strong>Password plus key file:</strong> an archive that opens only with both, so a stolen archive can't even be brute-forced.</li></ul>
 <h2>Open format, open tools</h2>
-<p>XIZ has a <a href="https://github.com/nicolorisitano82/xipper/blob/main/docs/XIZ_SPEC.md">public specification</a>, a C library (libxiz) and a free <a href="https://github.com/nicolorisitano82/xipper/releases/tag/windows-v0.7.0">Windows app</a>, so recipients don't need a Mac.</p>
+<p>XIZ has a <a href="https://github.com/nicolorisitano82/xipper/blob/main/docs/XIZ_SPEC.md">public specification</a>, a C library (libxiz) and a free <a href="https://github.com/nicolorisitano82/xipper/releases/tag/windows-v0.8.0">Windows app</a>, so recipients don't need a Mac.</p>
 <h2>Who it&#x27;s for</h2>
 <p>Lawyers and accountants sharing case files, labs exchanging patient data, teams handing over evidence, anyone who needs to send one archive to several people without giving everyone everything.</p>
 <section class="faq" id="faq"><h2>Frequently asked questions</h2>

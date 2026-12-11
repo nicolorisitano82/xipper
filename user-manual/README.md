@@ -1,8 +1,8 @@
-# Xipper 3.5 User Manual
+# Xipper 3.7 User Manual
 
 Xipper is an archiver for Macs with Apple silicon (M1 or later) running macOS 26 or later. It creates, opens, verifies, repairs and extracts archives, edits them in place, mounts them as volumes and converts between formats. XIZ, its own format, adds features ordinary archives lack: signed history, per-folder access, post-quantum keys, recovery data inside the archive and lossless recompression of photos, documents, tables and AI models.
 
-This manual covers the app, the Finder integration and the `xipper` command. It describes version 3.5.3 (4 December 2026).
+This manual covers the app, the Finder integration and the `xipper` command. It describes version 3.7.0 (11 December 2026).
 
 ## Contents
 
@@ -31,7 +31,7 @@ This manual covers the app, the Finder integration and the `xipper` command. It 
 - **Signing stays on the Mac.** libxiz (`xiz`) and Xipper XIZ for Windows verify every signature, post-quantum and composite included, but don't sign.
 - **Five more languages.** German, French, Spanish, Japanese and Simplified Chinese, next to Italian and English; a text not yet translated shows in English.
 
-## What's new in 3.6
+## Also new in 3.7 (prepared as 3.6, never released on its own)
 
 - **Post-quantum status.** The inspector, `xipper info`, `xiz info` and the Windows app say whether an XIZ archive resists a future quantum computer: **Yes**, **Partial** (a classic X25519 key also opens it) or **No**. The Access sheet warns about classic keys and **Post-Quantum Only** (`xipper create --require-pq`) refuses them; classic signatures are marked. See [XIZ](06-xiz.md#reserved-folders-recipients-and-custodians).
 

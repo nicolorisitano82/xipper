@@ -1,6 +1,6 @@
-# Xipper Forensic 1.0 — documento di validazione
+# Xipper Forensic 1.1 — documento di validazione
 
-Questo documento dice **cosa fa** Xipper Forensic 1.0, **come è stato provato** e **con quali risultati**, e
+Questo documento dice **cosa fa** Xipper Forensic 1.1, **come è stato provato** e **con quali risultati**, e
 soprattutto **cosa non è stato provato**. Segue l'impostazione del programma NIST CFTT (Computer Forensics
 Tool Testing): requisiti dello strumento, asserzioni verificabili, casi di prova con dati noti, risultati
 riproducibili. Non è una certificazione NIST né di un ente terzo: è la validazione del produttore, pubblicata
@@ -10,8 +10,8 @@ con gli script che permettono a chiunque di ripeterla.
 
 | | |
 |---|---|
-| Strumento | Xipper Forensic 1.0.0 (app, CLI `xipper-forensic`, helper dei dischi) e il lettore indipendente `xiz` (libxiz) |
-| Formato | XIZ 1.10, profilo forense (`docs/XIZ_SPEC.md` §20), firme §13.5 |
+| Strumento | Xipper Forensic 1.1.0 (app, CLI `xipper-forensic`, helper dei dischi) e il lettore indipendente `xiz` (libxiz) |
+| Formato | XIZ 1.10, profilo forense (`docs/XIZ_SPEC.md` §20), firme §13.5, firme post-quantum e composite §26.2 |
 | Ambiente | Mac con Apple silicon, macOS 26 o successivo |
 | Codice | https://github.com/nicolorisitano82/xipper, commit indicato nel risultato dell'esecuzione (§5) |
 
@@ -72,9 +72,12 @@ immagini NIST CFReDS se si passa la cartella dei download). Ogni caso scrive il 
 
 ## 5. Risultati
 
-Esecuzione dell'11/11/2026 su MacBook Pro (Mac15,10, Apple M3 Max), macOS 27.3 (26C5035r), Swift 6.4,
-libewf 20140817, The Sleuth Kit 4.15.0. Il file completo con i registri è `RESULTS.md` (allegato al
-rilascio); il commit è quello del tag `forensic-v1.0.0`.
+Esecuzione dell'11/12/2026 su MacBook Pro (Mac15,10, Apple M3 Max), macOS 27.3 (26C60), Swift 6.4,
+libewf 20140817, The Sleuth Kit 4.15.0, per la 1.1.0: 13 casi superati su 13, come la 1.0.0 (11/11/2026).
+Il file completo con i registri è `RESULTS.md` (allegato al rilascio); il commit è quello del tag
+`forensic-v1.1.0`. Le novità della 1.1 (chiavi di livello alto e nel Secure Enclave, registro e report
+firmati con la chiave intera) sono coperte anche dai test automatici `postQuantumKeysSignTheLogWhole` e
+`forensicHighLevelAndEnclave`.
 
 | Caso | Esito | Asserzione verificata |
 |---|---|---|

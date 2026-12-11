@@ -21,7 +21,7 @@ DOCS = ROOT / "docs"
 BASE = "https://nicolorisitano82.github.io/xipper/"
 REPO = "https://github.com/nicolorisitano82/xipper"
 DOWNLOAD = REPO + "/releases/latest"
-WINDOWS = REPO + "/releases/tag/windows-v0.7.0"
+WINDOWS = REPO + "/releases/tag/windows-v0.8.0"
 TODAY = datetime.date.today().isoformat()
 VERSION = re.search(r"MARKETING_VERSION = ([^;]+);", (ROOT / "App/Xipper.xcodeproj/project.pbxproj").read_text()).group(1)
 OG_IMAGE = BASE + "screenshots/archivio.png"
@@ -682,7 +682,7 @@ PAGES = {
             h1="Xipper Forensic",
             beta="Beta. Xipper Forensic is new and has been validated only on the test cases described in its validation document. Use it alongside your established tools, read the validation document before a real case and report any problem on GitHub.",
             lead="Acquire, verify and keep digital evidence on a Mac with Apple silicon. Each acquisition becomes a forensic XIZ archive that carries the hash of every block, the source hash, the case and evidence records, the map of unreadable sectors and the chain of custody, all signed. A separate app of the Xipper family, free and MIT-licensed.",
-            download=REPO + "/releases/tag/forensic-v1.0.0",
+            download=REPO + "/releases/tag/forensic-v1.1.0",
             download_label="Download the beta",
             cta_text="Xipper Forensic is free, open source and native for Apple Silicon.",
             sections=[
@@ -708,7 +708,7 @@ PAGES = {
                 ]),
             ],
             faq=[
-                ("Why beta?", "It's a new tool: version 1.0 passed 13 of 13 validation test cases, but it hasn't been used on enough real cases yet. The <a href=\"" + REPO + "/blob/main/docs/forensic/VALIDAZIONE.md" + "\">validation document</a> (in Italian) lists what was tested and what wasn't."),
+                ("Why beta?", "It's a new tool: versions 1.0 and 1.1 passed 13 of 13 validation test cases, but it hasn't been used on enough real cases yet. The <a href=\"" + REPO + "/blob/main/docs/forensic/VALIDAZIONE.md" + "\">validation document</a> (in Italian) lists what was tested and what wasn't."),
                 ("Is it the same app as Xipper?", "No. Xipper Forensic is a separate app with its own version; Xipper itself has no forensic functions, but it opens, verifies and extracts forensic XIZ archives and shows their case records read-only."),
                 ("Does it prevent tampering?", "It makes tampering evident, it doesn't prevent it. Write the archive's SHA-256 and the number of hand-overs into your written record."),
                 ("Is it free?", "Yes, free and MIT-licensed, like Xipper."),
@@ -722,7 +722,7 @@ PAGES = {
             h1="Xipper Forensic",
             beta="Beta. Xipper Forensic è nuovo ed è stato validato solo sui casi di prova descritti nel documento di validazione. Usalo affiancato agli strumenti che già usi, leggi il documento di validazione prima di un incarico reale e segnala ogni problema su GitHub.",
             lead="Acquisisci, verifica e custodisci evidenze digitali su un Mac con Apple silicon. Ogni acquisizione diventa un archivio XIZ forense che contiene l'hash di ogni blocco, l'hash della sorgente, i dati del caso e del reperto, la mappa dei settori illeggibili e la catena di custodia, tutto firmato. Un'app separata della famiglia Xipper, gratuita e con licenza MIT.",
-            download=REPO + "/releases/tag/forensic-v1.0.0",
+            download=REPO + "/releases/tag/forensic-v1.1.0",
             download_label="Scarica la beta",
             cta_text="Xipper Forensic è gratuito, open source e nativo per Apple Silicon.",
             sections=[
@@ -748,7 +748,7 @@ PAGES = {
                 ]),
             ],
             faq=[
-                ("Perché beta?", "È uno strumento nuovo: la versione 1.0 ha superato 13 casi di prova su 13 della validazione, ma non è ancora stata usata su abbastanza casi reali. Il <a href=\"" + REPO + "/blob/main/docs/forensic/VALIDAZIONE.md" + "\">documento di validazione</a> elenca cosa è stato provato e cosa no."),
+                ("Perché beta?", "È uno strumento nuovo: le versioni 1.0 e 1.1 hanno superato 13 casi di prova su 13 della validazione, ma non è ancora stata usata su abbastanza casi reali. Il <a href=\"" + REPO + "/blob/main/docs/forensic/VALIDAZIONE.md" + "\">documento di validazione</a> elenca cosa è stato provato e cosa no."),
                 ("È la stessa app di Xipper?", "No. Xipper Forensic è un'app separata con la sua versione; Xipper non ha funzioni forensi, ma apre, verifica ed estrae gli archivi XIZ forensi e ne mostra i dati del caso in sola lettura."),
                 ("Impedisce le manomissioni?", "Le rende evidenti, non le impedisce. Scrivi nel verbale lo SHA-256 dell'archivio e il numero di passaggi di mano."),
                 ("È gratuito?", "Sì, gratuito e con licenza MIT, come Xipper."),
@@ -830,8 +830,8 @@ def forensic_ld():
         "applicationCategory": "SecurityApplication",
         "applicationSubCategory": "Digital forensics",
         "operatingSystem": "macOS 26 or later (Apple Silicon)",
-        "softwareVersion": "1.0.0 (beta)",
-        "downloadUrl": REPO + "/releases/tag/forensic-v1.0.0",
+        "softwareVersion": "1.1.0 (beta)",
+        "downloadUrl": REPO + "/releases/tag/forensic-v1.1.0",
         "url": BASE + "xipper-forensic/",
         "license": "https://opensource.org/licenses/MIT",
         "isAccessibleForFree": True,

@@ -13,9 +13,10 @@ Opens, verifies, extracts and creates XIZ archives, readable by Xipper on the Ma
   "Slower to crack" (with 8 GB of RAM or more), a recovery record. Encrypted archives are XIZ 1.14
   with key commitment.
 - "Recipients and custodians…" in the new archive window: several passwords (also with a second
-  factor), public keys (xizpk1…, xizpq1…, age1…), custodian groups (k of n); each opens everything
+  factor), public keys (xizpk1…, xizpq1…, xizkem1…, age1…; xizkem1… is the high level, ML-KEM-1024, or
+  an identity in a Mac's Secure Enclave), custodian groups (k of n); each opens everything
   or only some folders. The archives are XIZ 1.3 like those of Xipper on the Mac.
-- File > "My keys": keys to receive archives (post-quantum by default). Give senders the public key;
+- File > "My keys": keys to receive archives (post-quantum by default, or high level). Give senders the public key;
   the secret one stays on the PC, protected by Windows (DPAPI), and opens archives sent to you.
 - In an open archive: Add… (or drop files on the window) puts files into the open folder; Delete
   removes them. Deleted data stays in the file until the archive is made again. Archives with
@@ -23,8 +24,9 @@ Opens, verifies, extracts and creates XIZ archives, readable by Xipper on the Ma
 - Protected archives: password and, when asked, the second factor key file (.xizfactor). For
   archives with recipients or custodians the window lists how they open: add passwords and key
   files (XIZ-SECRET-KEY-…, AGE-SECRET-KEY-…). With a locked group, File > "Unlock more groups".
-- File > Signatures: who signed each segment, and whether the signature holds. File > Properties
-  (Alt+Enter).
+- File > Signatures: who signed each segment, and whether the signature holds, post-quantum and
+  composite signatures included (signing is done with Xipper on a Mac). File > Properties
+  (Alt+Enter) also shows whether the archive is post-quantum: complete, partial or classical.
 - Verify also checks the recovery record; a damaged but repairable archive gets "Repair a copy",
   which writes "name (repaired).xiz" and leaves the original alone.
 - Browse the archive as in File Explorer: folders on the left, contents on the right, Back and Up
