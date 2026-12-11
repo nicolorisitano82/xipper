@@ -1,4 +1,4 @@
-# Xipper Forensic 1.0
+# Xipper Forensic 1.1
 
 *[Italiano](LEGGIMI.md) · English*
 
@@ -19,7 +19,7 @@ Before using it on a real case, read the **validation document** (`VALIDAZIONE.m
 ## First steps
 1. **Settings** (⌘,):
    - your examiner name;
-   - how you sign: a **Xipper key** (created there, kept in the Keychain) or a **certificate** from the Keychain or a smart card (ECDSA P-256 or RSA), which ties the signature to your identity;
+   - how you sign: a **Xipper key** (created there: hybrid Ed25519 + ML-DSA-65, high level Ed25519 + ML-DSA-87, or in this Mac's **Secure Enclave**, where it cannot be copied; all post-quantum) or a **certificate** from the Keychain or a smart card (ECDSA P-256 or RSA), which ties the signature to your identity; a certificate and a Keychain key together sign as a composite. The archive was already signed with the whole key in 1.0; since 1.1 the case log, the reports and the receipts are too (before, only with the Ed25519 half): checking them needs xipper-forensic 1.1, which still verifies 1.0 logs;
    - optional: an **RFC 3161 time-stamp authority**, also with an account, and checking time-stamps against the **EU trusted list** (Italy: AgID) to tell whether they are qualified. With no authority the app works **offline** and the report says so;
    - **Disks**: install the **disk helper** (below) to acquire real disks.
 2. **New Case…**: case number, proceeding, authority, location. A case is a `.xfcase` folder.

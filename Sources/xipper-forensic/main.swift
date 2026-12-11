@@ -66,8 +66,10 @@ usage:
   xipper-forensic trusted-list [--country IT]       qualified time-stamp services (QTST) in an EU trusted list
   xipper-forensic identities                         certificates with a private key (Keychain, smart cards)
 
-  KEY: a signing key file (xipper keygen --signing --pq: hybrid, post-quantum; an Ed25519 key or a
-       certificate alone gets a warning) or keychain:NAME; --signer NAME labels it
+  KEY: a signing key file (xipper keygen --signing --pq: hybrid, post-quantum; --pq --level 5: Ed25519 +
+       ML-DSA-87; --secure-enclave [--level 5]: kept in this Mac's Secure Enclave; an Ed25519 key or a
+       certificate alone gets a warning) or keychain:NAME; the archive, the case log and the reports
+       are all signed with the whole key; --signer NAME labels it
   (default: the user's full name); --timestamp URL asks an RFC 3161 authority, with
   --timestamp-user U --timestamp-password-env VAR when it wants an account (https only).
   --trusted-list CC (report, acquire/custody --in): say in the reports whether each time-stamp comes
@@ -163,6 +165,13 @@ func classicalWarning(_ why: String) {
     } else {
         guard let t = try? String(contentsOfFile: spec, encoding: .utf8) else { fail("cannot read signing key \(spec)") }
         text = t
+    }
+    // A key in this Mac's Secure Enclave (P-256 + ML-DSA-65, or + ML-DSA-87 at the high level): segments,
+    // log and reports are signed inside it.
+    if XizEnclaveSigningKey.isSecretText(text) {
+        if certificate != nil { fail("--certificate goes with a key file or a Keychain key, not a Secure Enclave key", code: 2) }
+        do { var s = try XizSigner(secretText: text, label: label, timestampURL: url); s.timestampCredentials = credentials; return s }
+        catch { fail("\(spec): \(describe(error))") }
     }
     let key: XizSigningKey
     do { key = try XizSigningKey(secretText: text) } catch { fail("\(spec): \(error)") }

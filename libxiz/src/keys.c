@@ -5,6 +5,7 @@
 #include "monocypher.h"
 #include "mlkem.h"
 #include "mlkem1024.h"
+#include "bearssl_ec.h"
 
 static int kdf_acceptable(uint32_t mem, uint32_t it, uint32_t par) {
     return mem >= 19456 && mem <= 2097152 && it >= 1 && it <= 10 && par >= 1 && par <= 16;
@@ -226,6 +227,74 @@ int kem2_encap(const uint8_t pk[XIZ_KEM2_PUBLIC], uint8_t ct[XIZ_KEM2_CIPHERTEXT
     secure_zero(esk, 32);
     secure_zero(ss_m, 32);
     secure_zero(ss_x, 32);
+    return ok;
+}
+
+/* ------------------------------------------------------------------ kem 3 (§26.1) */
+
+/* ML-KEM-1024 + P-256: an ephemeral P-256 key e gives ct_P = e·G (X9.63, 65 bytes) and ss_P = the x
+ * coordinate of e·pk_P; the shared secret is SHA3-256(ss_M ‖ ss_P ‖ ct_P ‖ pk_P ‖ "XIZ115-1024-P256").
+ * The secret keys live in a Mac's Secure Enclave: libxiz only writes to them. */
+static const char kem3_label[] = "XIZ115-1024-P256";
+
+size_t kem_public_length(uint8_t kem) { return kem == 2 ? XIZ_KEM2_PUBLIC : kem == 3 ? XIZ_KEM3_PUBLIC : 0; }
+size_t kem_ciphertext_length(uint8_t kem) { return kem == 2 ? XIZ_KEM2_CIPHERTEXT : kem == 3 ? XIZ_KEM3_CIPHERTEXT : 0; }
+
+/* A P-256 point in X9.63 uncompressed form on the curve (BearSSL checks it when multiplying by 1). */
+static int p256_point_valid(const uint8_t p[65]) {
+    static const uint8_t one[1] = {1};
+    uint8_t q[65];
+    if (p[0] != 0x04) return 0;
+    memcpy(q, p, 65);
+    return br_ec_p256_m31.mul(q, 65, one, 1, BR_EC_secp256r1) == 1;
+}
+
+int kem_public_valid(const uint8_t *pk, size_t len) {
+    if (!len || len != kem_public_length(pk[0])) return 0;
+    if (pk[0] == 3 && !p256_point_valid(pk + 1 + XIZ_MLKEM1024_PUBLICKEY)) return 0;
+    return 1;  /* the ML-KEM-1024 key is checked by encapsulation (FIPS 203 modulus check) */
+}
+
+/* A uniform scalar in [1, n−1] of P-256, by rejection. */
+static int p256_scalar(uint8_t k[32]) {
+    static const uint8_t n[32] = {0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+                                  0xBC, 0xE6, 0xFA, 0xAD, 0xA7, 0x17, 0x9E, 0x84, 0xF3, 0xB9, 0xCA, 0xC2, 0xFC, 0x63, 0x25, 0x51};
+    for (int tries = 0; tries < 64; tries++) {
+        if (xiz_random(k, 32)) return 0;
+        int lt = 0, decided = 0, zero = 1;
+        for (int i = 0; i < 32; i++) {  /* not secret yet: a rejected value is thrown away */
+            if (k[i]) zero = 0;
+            if (!decided && k[i] != n[i]) { lt = k[i] < n[i]; decided = 1; }
+        }
+        if (lt && !zero) return 1;
+    }
+    return 0;
+}
+
+int kem3_encap(const uint8_t pk[XIZ_KEM3_PUBLIC], uint8_t ct[XIZ_KEM3_CIPHERTEXT], uint8_t ss[32]) {
+    if (pk[0] != 3) return 0;
+    const uint8_t *pk_p = pk + 1 + XIZ_MLKEM1024_PUBLICKEY;
+    uint8_t coins[32], esk[32], ss_m[32], shared[65];
+    uint8_t in[32 + 32 + 65 + 65 + sizeof kem3_label - 1];
+    int ok = 0;
+    if (!p256_point_valid(pk_p) || xiz_random(coins, 32) || !p256_scalar(esk)) goto done;
+    if (xiz_mlkem1024_enc_derand(ct, ss_m, pk + 1, coins) != 0) goto done;
+    if (br_ec_p256_m31.mulgen(ct + XIZ_MLKEM1024_CIPHERTEXT, esk, 32, BR_EC_secp256r1) != 65) goto done;
+    memcpy(shared, pk_p, 65);
+    if (br_ec_p256_m31.mul(shared, 65, esk, 32, BR_EC_secp256r1) != 1) goto done;
+    memcpy(in, ss_m, 32);
+    memcpy(in + 32, shared + 1, 32);  /* the x coordinate, as CryptoKit's shared secret */
+    memcpy(in + 64, ct + XIZ_MLKEM1024_CIPHERTEXT, 65);
+    memcpy(in + 129, pk_p, 65);
+    memcpy(in + 194, kem3_label, sizeof kem3_label - 1);
+    xiz_mlkem768_sha3_256(ss, in, sizeof in);
+    ok = 1;
+done:
+    secure_zero(coins, 32);
+    secure_zero(esk, 32);
+    secure_zero(ss_m, 32);
+    secure_zero(shared, sizeof shared);
+    secure_zero(in, sizeof in);
     return ok;
 }
 

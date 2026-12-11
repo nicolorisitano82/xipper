@@ -315,7 +315,7 @@
      "name": "Do I need a Mac to create XIZ archives?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "No, the Windows app can create them too, without signatures for now."
+      "text": "No, the Windows app can create them too, also for high-level and Secure Enclave recipients; signing is done with Xipper on a Mac."
      }
     }
    ]
@@ -333,7 +333,7 @@
       <a class="opt" href="https://nicolorisitano82.github.io/xipper/#guides">Guides</a>
       <a class="opt" href="https://nicolorisitano82.github.io/xipper/it/" hreflang="it" lang="it">Italiano</a>
       <a class="opt" href="https://github.com/nicolorisitano82/xipper">GitHub</a>
-      <a class="btn small primary" data-glass="button" data-material="tinted" data-size="md" data-class="bg-blue-600 text-white" href="https://github.com/nicolorisitano82/xipper/releases/latest">Download</a>
+      <a class="btn small primary" data-glass="button" data-material="tinted" data-size="md" data-class="bg-blue-600 text-white" href="https://github.com/nicolorisitano82/xipper/releases/tag/windows-v0.7.0">Download</a>
     </nav>
   </div>
 </header>
@@ -346,7 +346,7 @@
       
       <p class="lead">Someone sent you a .xiz file from a Mac? Xipper XIZ for Windows is a free companion app that opens it on a PC. It handles the XIZ format only.</p>
       <div class="cta">
-        <a class="btn primary" data-glass="button" data-material="tinted" data-class="bg-blue-600 text-white" href="https://github.com/nicolorisitano82/xipper/releases/latest">Download for macOS</a>
+        <a class="btn primary" data-glass="button" data-material="tinted" data-class="bg-blue-600 text-white" href="https://github.com/nicolorisitano82/xipper/releases/tag/windows-v0.7.0">Download for Windows</a>
         <a class="btn" data-glass="button" href="https://github.com/nicolorisitano82/xipper">GitHub</a>
       </div>
 <h2>What it does</h2>
@@ -354,13 +354,13 @@
 <h2>Nothing to install</h2>
 <p>A single executable for Windows 10 and 11, on x86_64 and ARM64, in 7 languages, MIT-licensed. <a href="https://github.com/nicolorisitano82/xipper/releases/tag/windows-v0.7.0">Download it from GitHub</a>.</p>
 <h2>Current limits</h2>
-<p>It's an early preview, tested under Wine but not yet on a real Windows PC. Signatures and Apple codecs (LZRAVEN, LZMESH) aren't supported yet.</p>
+<p>It's an early preview, tested under Wine but not yet on a real Windows PC. It verifies signatures, post-quantum and composite included, but doesn't sign: signing is done with Xipper on a Mac. Apple codecs (LZRAVEN, LZMESH) aren't supported yet.</p>
 <section class="faq" id="faq"><h2>Frequently asked questions</h2>
 <details><summary>Can 7-Zip or WinRAR open .xiz files?</summary><p>No, XIZ is Xipper's own format. Use Xipper XIZ for Windows, or the <code>xiz</code> command-line tool built from libxiz.</p></details>
-<details><summary>Do I need a Mac to create XIZ archives?</summary><p>No, the Windows app can create them too, without signatures for now.</p></details>
+<details><summary>Do I need a Mac to create XIZ archives?</summary><p>No, the Windows app can create them too, also for high-level and Secure Enclave recipients; signing is done with Xipper on a Mac.</p></details>
 </section>
     </article>
-    <div class="ctabox"><p>Xipper is free, open source and native for Apple Silicon. macOS 26+, M1 or later.</p><a class="btn primary" data-glass="button" data-material="tinted" data-class="bg-blue-600 text-white" href="https://github.com/nicolorisitano82/xipper/releases/latest">Download for macOS</a></div>
+    <div class="ctabox"><p>Xipper XIZ for Windows is free and open source, for Windows 10 and 11 on x86_64 and ARM64.</p><a class="btn primary" data-glass="button" data-material="tinted" data-class="bg-blue-600 text-white" href="https://github.com/nicolorisitano82/xipper/releases/tag/windows-v0.7.0">Download for Windows</a></div>
     <h2>Related guides</h2>
 <ul class="guides-list">
 <li><a href="https://nicolorisitano82.github.io/xipper/encrypted-archive-per-folder-access/"><strong>One encrypted archive, a different view for each person</strong><small>XIZ is an open archive format where each recipient opens only their folders: passwords or public keys, k-of-n unlock, signed history, file erasure, post-quantum keys.</small></a></li>

@@ -24,6 +24,10 @@ struct KeysSettings: View {
                         Button("Post-quantum (consigliata)") { create(.identity) }
                         Button("Post-quantum, livello alto (ML-KEM-1024, Xipper 3.7)") { create(.identity, highLevel: true) }
                         Button("Classica (X25519)") { create(.identity, postQuantum: false) }
+                        if XizIdentity.secureEnclaveAvailable {
+                            Divider()
+                            Button("Nel Secure Enclave, livello alto (non copiabile, Xipper 3.7)…") { createEnclaveIdentity() }
+                        }
                     } primaryAction: {
                         create(.identity)
                     }
@@ -101,7 +105,7 @@ struct KeysSettings: View {
                     HStack(spacing: 6) {
                         Text(item.name)
                         if item.isSecureEnclave {
-                            Text(item.publicKey.hasPrefix("xizsigc1") ? "Secure Enclave, livello alto" : "Secure Enclave").font(.caption2).foregroundStyle(.secondary)
+                            Text(item.publicKey.hasPrefix("xizsigc1") || item.publicKey.hasPrefix("xizkem1") ? "Secure Enclave, livello alto" : "Secure Enclave").font(.caption2).foregroundStyle(.secondary)
                                 .padding(.horizontal, 5).padding(.vertical, 1)
                                 .background(.quaternary, in: Capsule())
                         } else if item.publicKey.hasPrefix("xizkem1") || item.publicKey.hasPrefix("xizsigc1") {
@@ -175,6 +179,24 @@ struct KeysSettings: View {
         do {
             try XizKeychain.generateEnclaveSigningKey(name: name, highLevel: highLevel)
             if defaultKey.isEmpty { defaultKey = name }
+            message = String(localized: "«\(name)» creata nel Secure Enclave.")
+        } catch {
+            message = error.localizedDescription
+        }
+        reload()
+    }
+
+    /// An identity made inside the Secure Enclave (kem 3), after saying what that means.
+    private func createEnclaveIdentity() {
+        let alert = NSAlert()
+        alert.messageText = String(localized: "Identità nel Secure Enclave")
+        alert.informativeText = String(localized: "L'identità nasce nel Secure Enclave di questo Mac e non ne esce mai: nessuno può copiarla, nemmeno tu. Chiunque può mandarti archivi con la sua chiave pubblica, ma solo questo Mac li apre: se il Mac si rompe, viene inizializzato o sostituito, quegli archivi non si aprono più con lei. Dai sempre anche un'altra chiave o una password per gli archivi importanti. ML-KEM-1024 + P-256 (post-quantum, livello alto); chi ti manda l'archivio deve avere Xipper 3.7 o successivo.")
+        alert.addButton(withTitle: String(localized: "Crea"))
+        alert.addButton(withTitle: String(localized: "Annulla"))
+        guard alert.runModal() == .alertFirstButtonReturn,
+              let name = KeysSettings.askName(String(localized: "Nuova identità"), default: String(localized: "\(NSFullUserName()) (questo Mac)")) else { return }
+        do {
+            try XizKeychain.generateEnclaveIdentity(name: name)
             message = String(localized: "«\(name)» creata nel Secure Enclave.")
         } catch {
             message = error.localizedDescription

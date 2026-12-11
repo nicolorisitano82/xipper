@@ -56,12 +56,13 @@ final class Prefs {
     var publicKey: String? { keys.first { $0.name == keyName }?.publicKey }
 
     enum Problem: LocalizedError {
-        case noKey, badURL, noCertificate(String)
+        case noKey, badURL, noCertificate(String), enclaveWithCertificate
         var errorDescription: String? {
             switch self {
             case .noKey: String(localized: "No signing key: choose or create one in Settings.")
             case .badURL: String(localized: "The time-stamp authority address is not a valid http(s) URL.")
             case .noCertificate(let n): String(format: String(localized: "The certificate “%@” is not available: insert the smart card or choose another in Settings."), n)
+            case .enclaveWithCertificate: String(localized: "A key in the Secure Enclave signs alone: choose a Keychain key to sign together with the certificate, or no certificate.")
             }
         }
     }
@@ -100,6 +101,19 @@ final class Prefs {
             certificate = try XizCertificateSigner(identity: id)
         }
         let key: XizSigningKey
+        var url: URL?
+        let t = timestampURL.trimmingCharacters(in: .whitespaces)
+        if !t.isEmpty {
+            guard let u = URL(string: t), u.scheme == "https" || u.scheme == "http" else { throw Problem.badURL }
+            url = u
+        }
+        if !keyName.isEmpty, let text = XizKeychain.secret(.signing, name: keyName), XizEnclaveSigningKey.isSecretText(text) {
+            // In this Mac's Secure Enclave: it signs alone (a certificate goes with a Keychain key).
+            guard certificate == nil else { throw Problem.enclaveWithCertificate }
+            var s = try XizSigner(secretText: text, label: examiner, timestampURL: url)
+            if !timestampUser.isEmpty, let p = timestampPassword() { s.timestampCredentials = (timestampUser, p) }
+            return s
+        }
         if !keyName.isEmpty, let text = XizKeychain.secret(.signing, name: keyName) {
             key = try XizSigningKey(secretText: text)
         } else if certificate != nil {
@@ -107,20 +121,35 @@ final class Prefs {
         } else {
             throw Problem.noKey
         }
-        var url: URL?
-        let t = timestampURL.trimmingCharacters(in: .whitespaces)
-        if !t.isEmpty {
-            guard let u = URL(string: t), u.scheme == "https" || u.scheme == "http" else { throw Problem.badURL }
-            url = u
-        }
         var s = XizSigner(key: key, label: examiner, timestampURL: url, certificate: certificate)
         if !timestampUser.isEmpty, let p = timestampPassword() { s.timestampCredentials = (timestampUser, p) }
         return s
     }
 
-    func createKey(named name: String) throws {
-        // Hybrid Ed25519 + ML-DSA-65: forensic copies keep their value for years (STUDIO_XIZ_POSTQUANTUM §3.2).
-        _ = try XizKeychain.generate(.signing, name: name, postQuantum: true)
+    /// How a new key is made: forensic copies keep their value for years (STUDIO_XIZ_POSTQUANTUM §3.2),
+    /// so every kind is post-quantum.
+    enum NewKey: String, CaseIterable, Identifiable {
+        case hybrid, high, enclave, enclaveHigh
+        var id: String { rawValue }
+        var title: LocalizedStringKey {
+            switch self {
+            case .hybrid: "Hybrid: Ed25519 + ML-DSA-65"
+            case .high: "High level: Ed25519 + ML-DSA-87"
+            case .enclave: "Secure Enclave: P-256 + ML-DSA-65"
+            case .enclaveHigh: "Secure Enclave, high level: P-256 + ML-DSA-87"
+            }
+        }
+        var isSecureEnclave: Bool { self == .enclave || self == .enclaveHigh }
+        static var available: [NewKey] { XizEnclaveSigningKey.isAvailable ? allCases : [.hybrid, .high] }
+    }
+
+    func createKey(named name: String, kind: NewKey = .hybrid) throws {
+        switch kind {
+        case .hybrid: _ = try XizKeychain.generate(.signing, name: name, postQuantum: true)
+        case .high: _ = try XizKeychain.generate(.signing, name: name, highLevel: true)
+        case .enclave: _ = try XizKeychain.generateEnclaveSigningKey(name: name)
+        case .enclaveHigh: _ = try XizKeychain.generateEnclaveSigningKey(name: name, highLevel: true)
+        }
         reloadKeys()
         keyName = name
     }
@@ -129,6 +158,7 @@ final class Prefs {
 struct SettingsView: View {
     @Environment(Prefs.self) private var prefs
     @State private var newKey = ""
+    @State private var newKind: Prefs.NewKey = .high
     @State private var error: String?
     @State private var tsaPassword = ""
 
@@ -147,16 +177,27 @@ struct SettingsView: View {
                 if let pk = prefs.publicKey {
                     Text(pk).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
                     if pk.hasPrefix("xizsig1") {
-                        Label("A classical Ed25519 key: a quantum computer could forge its signatures. Create a new key: new keys are hybrid (Ed25519 + ML-DSA-65).",
+                        Label("A classical Ed25519 key: a quantum computer could forge its signatures. Create a new key: new keys are post-quantum.",
                               systemImage: "exclamationmark.shield").font(.caption).foregroundStyle(.orange)
                     }
+                    if prefs.keys.first(where: { $0.name == prefs.keyName })?.isSecureEnclave == true {
+                        Label("In this Mac’s Secure Enclave: it cannot be copied, and it signs only on this Mac.",
+                              systemImage: "lock.shield").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                Picker("New key", selection: $newKind) {
+                    ForEach(Prefs.NewKey.available) { k in Text(k.title).tag(k) }
                 }
                 HStack {
                     TextField("New key name", text: $newKey)
                     Button("Create") {
-                        do { try prefs.createKey(named: newKey.trimmingCharacters(in: .whitespaces)); newKey = "" } catch { self.error = error.localizedDescription }
+                        do { try prefs.createKey(named: newKey.trimmingCharacters(in: .whitespaces), kind: newKind); newKey = "" } catch { self.error = error.localizedDescription }
                     }
                     .disabled(newKey.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+                if newKind.isSecureEnclave {
+                    Text("A Secure Enclave key never leaves this Mac: if the Mac breaks or is erased, it is gone. Signatures made with it stay verifiable everywhere.")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
                 Text("Every archive segment, case log line and report is signed with this key. Give the public key to whoever has to check your signatures.")
                     .font(.caption).foregroundStyle(.secondary)

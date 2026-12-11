@@ -83,17 +83,23 @@ public struct XizIdentity: Sendable {
         case xwing(XWingMLKEM768X25519.PrivateKey)
         /// XIZ 1.15 kem 2, ML-KEM-1024 + X25519 (§26.1): `xizkem1…`, `XIZ-SECRET-KEY-KEM-1-…`.
         case kem2(XizKEM.Kem2Key)
+        /// kem 3, ML-KEM-1024 + P-256 in this Mac's Secure Enclave (§26.1): `xizkem1…`,
+        /// `XIZ-SECRET-KEY-KEM-SE-1-…` (blobs only this Secure Enclave can use).
+        case kem3(XizKEM.Kem3Key)
     }
     let key: Key
 
     public var isPostQuantum: Bool { if case .x25519 = key { false } else { true } }
     /// ML-KEM-1024 + X25519 (category 5), the "high" level.
-    public var isHighLevel: Bool { if case .kem2 = key { true } else { false } }
+    public var isHighLevel: Bool { switch key { case .kem2, .kem3: true; default: false } }
+    /// Made and kept in this Mac's Secure Enclave: it cannot be copied, and is lost with the Mac.
+    public var isSecureEnclave: Bool { if case .kem3 = key { true } else { false } }
     public var publicKey: [UInt8] {
         switch key {
         case let .x25519(k): Array(k.publicKey.rawRepresentation)
         case let .xwing(k): Array(k.publicKey.rawRepresentation)
         case let .kem2(k): k.publicKey
+        case let .kem3(k): k.publicKey
         }
     }
     public var publicText: String { Self.publicText(publicKey) }
@@ -102,12 +108,14 @@ public struct XizIdentity: Sendable {
         case let .x25519(k): Self.secretPrefix + Base64URL.encode(Array(k.rawRepresentation))
         case let .xwing(k): Self.pqSecretPrefix + Base64URL.encode(Array(k.seedRepresentation))
         case let .kem2(k): Self.kemSecretPrefix + Base64URL.encode([XizKEM.mlkem1024X25519] + k.seed)
+        case let .kem3(k): Self.kemEnclaveSecretPrefix + Base64URL.encode([XizKEM.mlkem1024P256] + k.blobs)
         }
     }
 
     static let publicPrefix = "xizpk1", secretPrefix = "XIZ-SECRET-KEY-1-"
     static let pqPublicPrefix = "xizpq1", pqSecretPrefix = "XIZ-SECRET-KEY-PQ-1-"
     static let kemPublicPrefix = "xizkem1", kemSecretPrefix = "XIZ-SECRET-KEY-KEM-1-"
+    public static let kemEnclaveSecretPrefix = "XIZ-SECRET-KEY-KEM-SE-1-"
     /// X-Wing sizes: public (encapsulation) key and ciphertext.
     static let xwingPublicKeySize = 1216, xwingCiphertextSize = 1120
 
@@ -117,8 +125,22 @@ public struct XizIdentity: Sendable {
     }
     /// A new ML-KEM-1024 + X25519 identity (XIZ 1.15, kem 2): the "high" post-quantum level.
     public static func highLevel() -> XizIdentity { XizIdentity(key: .kem2(XizKEM.Kem2Key.generate())) }
+    /// A new identity in this Mac's Secure Enclave (XIZ 1.15, kem 3: ML-KEM-1024 + P-256): it never
+    /// leaves the Mac, so it cannot be copied and is lost with it.
+    public static func secureEnclave() throws -> XizIdentity { XizIdentity(key: .kem3(try XizKEM.Kem3Key.generate())) }
+    public static var secureEnclaveAvailable: Bool { SecureEnclave.isAvailable }
     init(key: Key) { self.key = key }
     public init(secretText: String) throws {
+        if let line = Self.keyLine(secretText, prefix: Self.kemEnclaveSecretPrefix) {
+            guard let raw = Base64URL.decode(String(line.dropFirst(Self.kemEnclaveSecretPrefix.count))), raw.count > 3 else {
+                throw XipperError.invalidArgument("not an XIZ secret key")
+            }
+            guard raw[0] == XizKEM.mlkem1024P256 else {
+                throw XipperError.invalidArgument("a Secure Enclave KEM key of kind \(raw[0]): it needs a newer Xipper")
+            }
+            key = .kem3(try XizKEM.Kem3Key(blobs: Array(raw[1...])))
+            return
+        }
         if let line = Self.keyLine(secretText, prefix: Self.kemSecretPrefix) {
             guard let raw = Base64URL.decode(String(line.dropFirst(Self.kemSecretPrefix.count))), raw.count == 33 else {
                 throw XipperError.invalidArgument("not an XIZ secret key")
@@ -171,10 +193,10 @@ public struct XizIdentity: Sendable {
             guard let raw = Base64URL.decode(String(t.dropFirst(kemPublicPrefix.count))), !raw.isEmpty else {
                 throw XipperError.invalidArgument("not an XIZ public key: \(t.prefix(60))")
             }
-            guard raw[0] == XizKEM.mlkem1024X25519 else {
+            guard raw[0] == XizKEM.mlkem1024X25519 || raw[0] == XizKEM.mlkem1024P256 else {
                 throw XipperError.invalidArgument("a KEM key of kind \(raw[0]): it needs a newer Xipper")
             }
-            guard XizKEM.isKEMPublicKey(raw), (try? MLKEM1024.PublicKey(rawRepresentation: raw[1..<1569])) != nil else {
+            guard XizKEM.isValidKEMPublicKey(raw) else {
                 throw XipperError.invalidArgument("not an XIZ public key: \(t.prefix(60))")
             }
             return raw
@@ -200,7 +222,8 @@ public struct XizIdentity: Sendable {
 
     /// Key file contents: comments with the public key, then the secret.
     public var fileText: String {
-        let kind = isHighLevel ? "ML-KEM-1024 + X25519, post-quantum, high level (XIZ 1.15)"
+        let kind = isSecureEnclave ? "ML-KEM-1024 + P-256 in this Mac's Secure Enclave, post-quantum, high level (XIZ 1.15): works only on the Mac that made it"
+            : isHighLevel ? "ML-KEM-1024 + X25519, post-quantum, high level (XIZ 1.15)"
             : isPostQuantum ? "X-Wing, ML-KEM-768 + X25519, post-quantum" : "X25519"
         return "# XIZ identity (\(kind)), created \(ISO8601DateFormatter().string(from: Date()))\n# public key: \(publicText)\n\(secretText)\n"
     }
@@ -413,6 +436,47 @@ public struct XizSigner: Sendable {
             throw XipperError.invalidArgument("the certificate chain is too long for a composite signature (\(w.bytes.count) bytes)")
         }
         return XizComposite.encodeKey([.init(id: c.algorithm, key: w.bytes), pq])
+    }
+
+    /// A signature over any message with the whole key, as a segment record signs (§26.2), for
+    /// files beside an archive (xipper-forensic's case log and reports): the key text
+    /// (`xizsig1…`, `xizsigpq1…`, `xizsigc1…` or `xizsigse1…`, as `verifyDetached` reads it) and the
+    /// signature. Nil for a certificate alone (algorithms 2 and 3: the caller names the certificate).
+    public func detachedSignature(_ message: [UInt8]) throws -> (keyText: String, signature: [UInt8])? {
+        if let field = try compositeKeyField() {
+            return (XizSigningKey.publicText(field), XizComposite.encodeSignature([try sign(message), try key.postQuantumComponentSignature(message)]))
+        }
+        if certificate != nil { return nil }
+        if let e = enclave { return (XizSigningKey.publicText(e.recordKey), try e.recordSignature(message)) }
+        return (XizSigningKey.publicText(key.recordKey), try key.recordSignature(message))
+    }
+
+    /// Checks a `detachedSignature`: the key text says the algorithm (1, 4, 5 or 6). A composite is
+    /// valid only with every component known and valid and one post-quantum (§26.2).
+    public static func verifyDetached(keyText: String, message: [UInt8], signature: [UInt8]) -> Bool {
+        guard let key = detachedKey(keyText) else { return false }
+        if key.count == XizEnclaveSigningKey.recordKeySize { return XizEnclaveSigningKey.verify(recordKey: key, signature: signature, message: message) }
+        if XizComposite.isKey(key) { return XizComposite.verify(key: key, signature: signature, message: message).valid }
+        return XizSigningKey.verify(recordKey: key, signature: signature, message: message)
+    }
+
+    /// The record key behind a key text of `detachedSignature`; nil for any other text.
+    public static func detachedKey(_ text: String) -> [UInt8]? {
+        let prefixes = [(XizSigningKey.compositePublicPrefix, 6), (XizSigningKey.pqPublicPrefix, 4), (XizEnclaveSigningKey.publicPrefix, 5), (XizSigningKey.publicPrefix, 1)]
+        guard let (prefix, alg) = prefixes.first(where: { text.hasPrefix($0.0) }), let key = Base64URL.decode(String(text.dropFirst(prefix.count))) else { return nil }
+        switch alg {
+        case 1: return key.count == 32 ? key : nil
+        case 4: return key.count == XizSigningKey.hybridKeySize ? key : nil
+        case 5: return key.count == XizEnclaveSigningKey.recordKeySize ? key : nil
+        default: return XizComposite.isKey(key) ? key : nil
+        }
+    }
+
+    /// The certificate chain inside a composite key text (component 2 or 3), leaf first; nil otherwise.
+    public static func detachedChain(_ text: String) -> [[UInt8]]? {
+        guard let key = detachedKey(text), XizComposite.isKey(key), let comps = try? XizComposite.parseKey(key),
+              let c = comps.first(where: { $0.id == XizComposite.ecdsaX509 || $0.id == XizComposite.rsaX509 }) else { return nil }
+        return XizComposite.chain(c.key)
     }
 
     /// Signs `message` with the certificate's key when there is one, else with the Ed25519 key.
@@ -834,7 +898,13 @@ enum XizAccessKeys {
                 // A known kem with the wrong length: the stanza is refused, not the archive.
                 if XizKEM.ciphertextSize(kem) == n {
                     for idn in identities where keyID(idn.publicKey) == id {
-                        guard case let .kem2(k) = idn.key, kem == XizKEM.mlkem1024X25519, let shared = try? k.decapsulate(ct) else { continue }
+                        let shared: SymmetricKey?
+                        switch idn.key {
+                        case let .kem2(k) where kem == XizKEM.mlkem1024X25519: shared = try? k.decapsulate(ct)
+                        case let .kem3(k) where kem == XizKEM.mlkem1024P256: shared = try? k.decapsulate(ct)
+                        default: shared = nil
+                        }
+                        guard let shared else { continue }
                         keks.append(XizKEM.kek(shared, keyID: id, kem: kem))
                     }
                 } else if XizKEM.ciphertextSize(kem) == nil {

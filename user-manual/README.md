@@ -25,11 +25,15 @@ This manual covers the app, the Finder integration and the `xipper` command. It 
 
 ## What's new in 3.7
 
-- **High-level post-quantum keys (XIZ 1.15).** New identities and signing keys at NIST category 5: **ML-KEM-1024 + X25519** for recipients and custodians (`xizkem1…`), **Ed25519 + ML-DSA-87** for signatures (`xizsigc1…`). Create them in **Settings › Keys** (*Post-quantum, high level*), with `xipper keygen --pq --level 5` or, on Windows, with *High level* in the new-key dialog. The format now has registries of KEMs and signature components, so future algorithms (such as SLH-DSA) need no new layout. Archives with these keys need Xipper 3.7 or `xiz` 3.7. See [XIZ](06-xiz.md#reserved-folders-recipients-and-custodians).
+- **High-level post-quantum keys (XIZ 1.15).** New identities and signing keys at NIST category 5: **ML-KEM-1024 + X25519** for recipients and custodians (`xizkem1…`), **Ed25519 + ML-DSA-87** for signatures (`xizsigc1…`). Create them in **Settings › Keys** (*Post-quantum, high level*) or with `xipper keygen --pq --level 5`; on Windows, identities with *High level* in the new-key dialog. The format now has registries of KEMs and signature components, so future algorithms (such as SLH-DSA) need no new layout. Archives with these keys need Xipper 3.7, or the `xiz` and Xipper XIZ for Windows released with it. See [XIZ](06-xiz.md#reserved-folders-recipients-and-custodians).
+- **Identities in the Secure Enclave.** An identity made by your Mac's Secure Enclave (**ML-KEM-1024 + P-256**, `xizkem1…`): it can't be copied, anyone can send you archives with its public key (Xipper, `xiz create --to`, the Windows app), and only this Mac opens them. Settings › Keys › *In the Secure Enclave, High Level*, or `xipper keygen --secure-enclave`. Give important archives another key or a password too. See [Keys](07-keys.md#keys-in-the-secure-enclave).
+- **Composite signatures with a certificate or the Secure Enclave.** A certificate or smart card signs together with an ML-DSA key (`xipper create --certificate NAME --sign KEY`, or *Also sign with* in the app); a Secure Enclave key at the high level signs with P-256 + ML-DSA-87 (`xipper keygen --signing --secure-enclave --level 5`). The signature carries your certified name and resists quantum computers. See [XIZ](06-xiz.md).
+- **Signing stays on the Mac.** libxiz (`xiz`) and Xipper XIZ for Windows verify every signature, post-quantum and composite included, but don't sign.
+- **Five more languages.** German, French, Spanish, Japanese and Simplified Chinese, next to Italian and English; a text not yet translated shows in English.
 
 ## What's new in 3.6
 
-- **Post-quantum status.** The inspector, `xipper info` and the Windows app say whether an XIZ archive resists a future quantum computer: **Yes**, **Partial** (a classic X25519 key also opens it) or **No**. The Access sheet warns about classic keys and **Post-Quantum Only** refuses them; classic signatures are marked. See [XIZ](06-xiz.md#reserved-folders-recipients-and-custodians).
+- **Post-quantum status.** The inspector, `xipper info`, `xiz info` and the Windows app say whether an XIZ archive resists a future quantum computer: **Yes**, **Partial** (a classic X25519 key also opens it) or **No**. The Access sheet warns about classic keys and **Post-Quantum Only** (`xipper create --require-pq`) refuses them; classic signatures are marked. See [XIZ](06-xiz.md#reserved-folders-recipients-and-custodians).
 
 ## What's new in 3.3
 

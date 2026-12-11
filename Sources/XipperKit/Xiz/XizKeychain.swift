@@ -44,7 +44,8 @@ public enum XizKeychain {
 
     /// Stores a secret key under `name` (replacing one with the same name).
     public static func save(_ kind: Kind, name: String, secretText: String, publicText: String) throws {
-        let enclave = kind == .signing && XizEnclaveSigningKey.isSecretText(secretText)
+        let enclave = kind == .signing ? XizEnclaveSigningKey.isSecretText(secretText)
+            : XizIdentity.keyLine(secretText, prefix: XizIdentity.kemEnclaveSecretPrefix) != nil
         guard !name.isEmpty else { throw XipperError.invalidArgument("a key needs a name") }
         SecItemDelete(query(kind, name: name) as CFDictionary)
         var add = query(kind, name: name)
@@ -56,6 +57,7 @@ public enum XizKeychain {
                                                                                       : "XIZ signing key (Secure Enclave)")
                : publicText.hasPrefix(XizSigningKey.compositePublicPrefix) ? "XIZ signing key (Ed25519 + ML-DSA-87)"
                : publicText.hasPrefix(XizSigningKey.pqPublicPrefix) ? "XIZ signing key (Ed25519 + ML-DSA-65)" : "XIZ signing key (Ed25519)")
+            : enclave ? "XIZ identity (Secure Enclave, ML-KEM-1024 + P-256, post-quantum)"
             : publicText.hasPrefix("xizkem1") ? "XIZ identity (ML-KEM-1024 + X25519, post-quantum)"
             : publicText.hasPrefix(XizIdentity.pqPublicPrefix) ? "XIZ identity (X-Wing, post-quantum)" : "XIZ identity (X25519)"
         let status = SecItemAdd(add as CFDictionary, nil)
@@ -104,6 +106,15 @@ public enum XizKeychain {
         return k.publicText
     }
 
+    /// A new identity inside this Mac's Secure Enclave (kem 3, ML-KEM-1024 + P-256, §26.1), stored
+    /// under `name` (the Keychain holds only the blobs this Secure Enclave can use); returns its public key.
+    @discardableResult
+    public static func generateEnclaveIdentity(name: String) throws -> String {
+        let k = try XizIdentity.secureEnclave()
+        try save(.identity, name: name, secretText: k.secretText, publicText: k.publicText)
+        return k.publicText
+    }
+
     /// Imports a key file written by `xipper keygen` (or exported from the app).
     @discardableResult
     public static func importKey(fileText: String, name: String) throws -> (Kind, String) {
@@ -139,7 +150,8 @@ public struct XizRecipientInfo: Sendable, Hashable {
     public var kind: Kind
     /// A quantum computer cannot open it: a password, a key file or an X-Wing key (false for X25519).
     public var quantumSafe: Bool = true
-    /// A KEM stanza (XIZ 1.15, types 10 and 11): its `kem` (2 = ML-KEM-1024 + X25519).
+    /// A KEM stanza (XIZ 1.15, types 10 and 11): its `kem` (2 = ML-KEM-1024 + X25519, 3 = ML-KEM-1024
+    /// + P-256 in a Mac's Secure Enclave).
     public var kem: UInt8? = nil
 }
 

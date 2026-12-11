@@ -340,4 +340,14 @@
 "delivery copy" = "copia di consegna";
 "e.g. Procura di Milano, dott. Rossi" = "es. Procura di Milano, dott. Rossi";
 "xizpk1… or xizpq1…" = "xizpk1… o xizpq1…";
-"A classical Ed25519 key: a quantum computer could forge its signatures. Create a new key: new keys are hybrid (Ed25519 + ML-DSA-65)." = "Chiave Ed25519 classica: un computer quantistico potrebbe falsificarne le firme. Crea una nuova chiave: le nuove chiavi sono ibride (Ed25519 + ML-DSA-65).";
+"A classical Ed25519 key: a quantum computer could forge its signatures. Create a new key: new keys are post-quantum." = "Chiave Ed25519 classica: un computer quantistico potrebbe falsificarne le firme. Crea una nuova chiave: le nuove chiavi sono post-quantistiche.";
+
+/* Post-quantum keys: high level and Secure Enclave (1.1) */
+"In this Mac’s Secure Enclave: it cannot be copied, and it signs only on this Mac." = "Nel Secure Enclave di questo Mac: non si può copiare e firma solo su questo Mac.";
+"New key" = "Nuova chiave";
+"Hybrid: Ed25519 + ML-DSA-65" = "Ibrida: Ed25519 + ML-DSA-65";
+"High level: Ed25519 + ML-DSA-87" = "Livello alto: Ed25519 + ML-DSA-87";
+"Secure Enclave: P-256 + ML-DSA-65" = "Secure Enclave: P-256 + ML-DSA-65";
+"Secure Enclave, high level: P-256 + ML-DSA-87" = "Secure Enclave, livello alto: P-256 + ML-DSA-87";
+"A Secure Enclave key never leaves this Mac: if the Mac breaks or is erased, it is gone. Signatures made with it stay verifiable everywhere." = "Una chiave nel Secure Enclave non esce mai da questo Mac: se il Mac si guasta o viene inizializzato, è persa. Le firme fatte con essa restano verificabili ovunque.";
+"A key in the Secure Enclave signs alone: choose a Keychain key to sign together with the certificate, or no certificate." = "Una chiave nel Secure Enclave firma da sola: per firmare insieme al certificato scegli una chiave del Portachiavi, oppure nessun certificato.";

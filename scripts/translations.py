@@ -9,13 +9,14 @@ Every placeholder of the key (%@, %lld, %%) must be in the translation; when the
 changes they are numbered (%1$@, %2$lld), as in the English catalog.
 
 Run after scripts/sync-strings.sh and scripts/translations-en.py: fills the catalogs and the
-ServicesMenu.strings of each language, and lists missing or broken translations.
+ServicesMenu.strings of each language, and lists missing or broken translations. A string missing
+in a language gets the English text (state needs_review), never the Italian source.
 Usage:
   python3 scripts/translations.py                  fill every language
   python3 scripts/translations.py --check de       only check one language
   python3 scripts/translations.py --export FILE    the strings to translate, with English and plural info
 """
-import json, pathlib, re, sys
+import copy, json, pathlib, re, sys
 
 LANGS = ["de", "fr", "es", "ja", "zh-Hans"]
 NO_PLURAL = {"ja", "zh-Hans"}
@@ -95,12 +96,28 @@ def unit(value):
     return {"stringUnit": {"state": "translated", "value": value}}
 
 
+def english_fallback(entry):
+    """The English localization, marked for review: what a language shows until it is translated."""
+    en = copy.deepcopy(entry.get("localizations", {}).get("en"))
+    if en is None:
+        return None
+    units = [en["stringUnit"]] if "stringUnit" in en else [f["stringUnit"] for f in en.get("variations", {}).get("plural", {}).values()]
+    for u in units:
+        u["state"] = "needs_review"
+    return en
+
+
 def fill(lang, data):
     strings = data["strings"]
     for catalog in CATALOGS:
         doc = json.loads(catalog.read_text())
         for key, entry in doc["strings"].items():
             if key not in strings:
+                # Not translated yet: English, not the Italian source, is the default.
+                locs = entry.get("localizations", {})
+                fallback = english_fallback(entry) if entry.get("shouldTranslate", True) and lang not in locs else None
+                if fallback is not None:
+                    entry.setdefault("localizations", {})[lang] = fallback
                 continue
             value = strings[key]
             locs = entry.setdefault("localizations", {})
@@ -134,12 +151,17 @@ def main(argv):
             continue
         data = json.loads(path.read_text())
         problems = check(lang, data, keys)
-        if problems:
+        # Missing strings do not block: they get the English text (marked for review).
+        missing = [p for p in problems if p.startswith("missing")]
+        blocking = [p for p in problems if not p.startswith("missing")]
+        if blocking:
             failed = True
-            print(f"{lang}: {len(problems)} problems", *problems[:40], sep="\n  ")
+            print(f"{lang}: {len(blocking)} problems", *blocking[:40], sep="\n  ")
         elif not only_check:
             fill(lang, data)
-        print(f"{lang}: {'ok' if not problems else 'not written'} ({len(data.get('strings', {}))} strings)")
+        if missing:
+            print(f"{lang}: {len(missing)} strings in English until translated", *missing[:10], sep="\n  ")
+        print(f"{lang}: {'ok' if not blocking else 'not written'} ({len(data.get('strings', {}))} strings)")
     return 1 if failed else 0
 
 

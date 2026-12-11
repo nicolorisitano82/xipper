@@ -1,4 +1,4 @@
-# Xipper Forensic 1.0
+# Xipper Forensic 1.1
 
 *Italiano · [English](README.en.md)*
 
@@ -19,7 +19,7 @@ Prima di usarla in un incarico, leggi il **documento di validazione** (`VALIDAZI
 ## Primi passi
 1. **Impostazioni** (⌘,):
    - il tuo nome di operatore;
-   - come firmi: una **chiave Xipper** (si crea lì e resta nel Portachiavi) oppure un **certificato** dal Portachiavi o da una smart card (ECDSA P-256 o RSA), che lega la firma alla tua identità;
+   - come firmi: una **chiave Xipper** (si crea lì: ibrida Ed25519 + ML-DSA-65, di livello alto Ed25519 + ML-DSA-87, oppure nel **Secure Enclave** di questo Mac, dove non si può copiare; tutte post-quantistiche) oppure un **certificato** dal Portachiavi o da una smart card (ECDSA P-256 o RSA), che lega la firma alla tua identità; certificato e chiave del Portachiavi insieme firmano in modo composito. L'archivio era firmato con la chiave intera già nella 1.0; dalla 1.1 lo sono anche registro del caso, report e ricevute (prima solo con la metà Ed25519): per verificarli serve xipper-forensic 1.1, che verifica ancora i registri della 1.0;
    - facoltativo: un'**autorità di marcatura temporale** (RFC 3161), anche con account, e il controllo delle marche sull'**elenco di fiducia UE** (Italia: AgID) per sapere se sono qualificate. Senza autorità l'app lavora **offline** e il report lo dichiara;
    - **Dischi**: installa l'**helper dei dischi** (vedi sotto) se devi acquisire dischi veri.
 2. **Nuovo caso…**: numero del caso, procedimento, autorità, luogo. Il caso è una cartella `.xfcase`.

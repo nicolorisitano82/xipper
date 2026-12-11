@@ -154,6 +154,18 @@ int xwing_public(const uint8_t seed[32], uint8_t pk[1216]);
 #define XIZ_KEM2_CIPHERTEXT 1600
 int kem2_encap(const uint8_t pk[XIZ_KEM2_PUBLIC], uint8_t ct[XIZ_KEM2_CIPHERTEXT], uint8_t ss[32]);
 int kem2_public(const uint8_t seed[32], uint8_t pk[XIZ_KEM2_PUBLIC]);
+/* kem 3 (§26.1): ML-KEM-1024 + P-256, secret keys in a Mac's Secure Enclave; libxiz only encapsulates.
+ * Public keys are kem ‖ pk_M ‖ pk_P (X9.63 uncompressed): 1634 bytes; ciphertexts ct_M ‖ ct_P. */
+#define XIZ_KEM3_PUBLIC 1634
+#define XIZ_KEM3_CIPHERTEXT 1633
+#define XIZ_KEM_PUBLIC_MAX XIZ_KEM3_PUBLIC
+int kem3_encap(const uint8_t pk[XIZ_KEM3_PUBLIC], uint8_t ct[XIZ_KEM3_CIPHERTEXT], uint8_t ss[32]);
+/* The length of a KEM public key for its kem byte (2: 1601, 3: 1634), 0 for another kem. */
+size_t kem_public_length(uint8_t kem);
+/* The ciphertext length of a kem (2: 1600, 3: 1633), 0 for another kem. */
+size_t kem_ciphertext_length(uint8_t kem);
+/* Both halves of a KEM public key are well formed (ML-KEM-1024 key; for kem 3 a P-256 point). */
+int kem_public_valid(const uint8_t *pk, size_t len);
 int shamir_split(const uint8_t secret[32], int k, int n, uint8_t (*shares)[32]);
 
 /* ------------------------------------------------------------------ model */

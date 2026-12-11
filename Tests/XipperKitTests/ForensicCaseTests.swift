@@ -69,6 +69,50 @@ struct ForensicCaseTests {
         #expect(try c.verify().problems == ["case.json differs from the version recorded in the log"])
     }
 
+    /// Since 1.1 post-quantum keys sign the case log and the reports with the whole key (hybrid, high
+    /// level, Secure Enclave, certificate + ML-DSA); a 1.0 line signed with the Ed25519 half still verifies.
+    @Test func postQuantumKeysSignTheLogWhole() throws {
+        var signers: [(String, XizSigner)] = [
+            ("xizsigpq1", XizSigner(key: XizSigningKey(postQuantum: true), label: "Ibrida")),
+            ("xizsigc1", XizSigner(key: XizSigningKey.highLevel(), label: "Alta")),
+            ("xizsigc1", XizSigner(key: XizSigningKey.highLevel(), label: "Certificato", certificate: try XizCertificateTests.identity(rsa: false, cn: "Perito"))),
+        ]
+        if XizEnclaveSigningKey.isAvailable {
+            signers.append(("xizsigse1", XizSigner(enclave: try XizEnclaveSigningKey(), label: "SE")))
+            signers.append(("xizsigc1", XizSigner(enclave: try XizEnclaveSigningKey(highLevel: true), label: "SE alta")))
+        }
+        for (prefix, s) in signers {
+            let t = TempDir()
+            let c = try ForensicCase.create(at: t.url("c.xfcase"), info: ["case_number": "2026/9"], signer: s)
+            try c.log("note", ["text": "uno"], signer: s)
+            let v = try c.verify()
+            #expect(v.passed, "\(s.label): \(v.problems)")
+            let key = try c.entries()[0].key
+            #expect(key.hasPrefix(prefix), "\(s.label): \(key.prefix(12))")
+            #expect(Array(v.signers.keys) == [ForensicCase.keyID(key)] && ForensicCase.keyID(key).count < 64)
+            #expect((ForensicCase.certificate(key) != nil) == (s.certificate != nil))
+            // The post-quantum half counts: a changed ML-DSA byte breaks the line.
+            let log = t.path + "/c.xfcase/case.log"
+            let lines = try String(contentsOfFile: log, encoding: .utf8).split(separator: "\n").map(String.init)
+            let o = try JSONSerialization.jsonObject(with: Data(lines[1].utf8)) as! [String: String]
+            var sig = Array(o["sig"]!)
+            sig[sig.count - 10] = sig[sig.count - 10] == "A" ? "B" : "A"
+            try ([lines[0], lines[1].replacingOccurrences(of: o["sig"]!, with: String(sig))].joined(separator: "\n") + "\n").write(toFile: log, atomically: true, encoding: .utf8)
+            #expect(try c.verify().problems == ["line 2: signature invalid"], "\(s.label)")
+            // A report signed whole.
+            let r = t.url("r.json")
+            try Data("{\"a\":1}".utf8).write(to: r)
+            try ForensicReport.sign(r, signer: s)
+            #expect(try ForensicReport.verifySignature(r).valid)
+            try Data("{\"a\":2}".utf8).write(to: r)
+            #expect(!(try ForensicReport.verifySignature(r)).valid)
+        }
+        // xipper-forensic 1.0: a hybrid key signed with its Ed25519 half, named xizsig1…
+        let k = XizSigningKey(postQuantum: true)
+        let m = Array("riga".utf8)
+        #expect(ForensicCase.verifySignature(key: XizSigningKey.publicText(k.publicKey), message: m, signature: Array(try k.privateKey.signature(for: m))))
+    }
+
     @Test func caseAcquisitionCustodyAndReport() throws {
         let t = TempDir()
         let src = tree(t)

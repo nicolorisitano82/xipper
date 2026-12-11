@@ -27,7 +27,7 @@ trap 'rm -rf "$W"' EXIT
 mkdir -p "$W/bin" "$W/in"
 cp "$APP/XipperXIZ.exe" "$APP/xiz.exe" "$W/bin/"
 cp libxiz/tests/fixtures/{plain,password,factor,password-114,access,access-pq,age-pq,signed,signed-pq,signed-pq-tampered,signed-se,kem2,signed-cert-c,signed-cert-c-tampered,signed-se-c}.xiz \
-   libxiz/tests/fixtures/{factor.xizfactor,identity.key,identity-pq.key,custodian-pq.key,age-pq.key,identity-kem2.key,custodian-kem2.key} "$W/in/"
+   libxiz/tests/fixtures/{factor.xizfactor,identity.key,identity-pq.key,custodian-pq.key,age-pq.key,identity-kem2.key,custodian-kem2.key,kem3.pub} "$W/in/"
 # An archive with Apple's LZRAVEN frames, which no Windows build can read (made here, macOS 27).
 if [ -x .build/release/xipper ]; then
     mkdir -p "$W/src/d" && echo hi > "$W/src/d/a.txt"
@@ -191,6 +191,10 @@ $A /new c2/h.xiz /src c2/hsrc /to-key alto.pub /quiet /log c2h.log; wineserver -
 code c2h.log 0 && [ "$(od -An -tu2 -j10 -N2 c2/h.xiz | tr -d ' ')" = 15 ] && ok kem2-create || { cat c2h.log; no kem2-create; }
 $A /x c2/h.xiz /d c2/hout /quiet /log c2hx.log; wineserver -w
 code c2hx.log 0 && [ "$(cat c2/hout/hsrc/h.txt 2> /dev/null | tr -d '\r')" = "alto" ] && ok kem2-own-key || { cat c2hx.log; no kem2-own-key; }
+# kem 3 (ML-KEM-1024 + P-256, a Mac's Secure Enclave): Windows writes to it; a password opens it here.
+$A /new c2/k3.xiz /src c2/hsrc /to-key in/kem3.pub /to-pass PA /quiet /log c2k3.log; wineserver -w
+code c2k3.log 0 && $X info --password-env PA c2/k3.xiz 2>&1 | tr -d '\r' | grep -q 'KEM recipient .*(ML-KEM-1024 + P-256, Secure Enclave of a Mac)' \
+    && ok kem3-create || { cat c2k3.log; $X info --password-env PA c2/k3.xiz; no kem3-create; }
 mkdir -p c2/src/lab c2/src/doc && echo r1 > c2/src/lab/r1.txt && echo d1 > c2/src/doc/d1.txt
 $A /new c2/a.xiz /src c2/src /to-pass PA /to-key mine.pub /only src/lab /to-factor PB c2/b.xizfactor \
    /custodians 2 /cust-pass PC1 /cust-pass PC2 /only src/lab /quiet /log c2new.log; wineserver -w

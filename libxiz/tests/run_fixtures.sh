@@ -198,6 +198,14 @@ expect_code history-hybrid-tampered-exit 1 "$XIZ" history "$F/signed-pq-tampered
 expect_code test-enclave 0 "$XIZ" test "$F/signed-se.xiz"
 "$XIZ" history "$F/signed-se-tampered.xiz" > "$W/hset.log" 2>&1
 grep -q '^#0 .*signature INVALID' "$W/hset.log" && grep -q '^#1 .*signature valid, chain BROKEN' "$W/hset.log" && pass history-enclave-tampered || fail "history-enclave-tampered: $(cat "$W/hset.log")"
+# 1.15 kem 3: xiz writes to an ML-KEM-1024 + P-256 key (a Mac's Secure Enclave opens it, XizKEM3Tests)
+# and to a kem 2 key; a password opens it here, the kem 2 key too.
+mkdir -p "$W/k3src" && echo tre > "$W/k3src/t.txt"
+XIZ_PW_K3=k3 "$XIZ" create --password-env XIZ_PW_K3 --to "$F/kem3.pub" --to "$F/identity-kem2.key" "$W/k3.xiz" "$W/k3src" > /dev/null 2>&1
+XIZ_PW_K3=k3 "$XIZ" info --password-env XIZ_PW_K3 "$W/k3.xiz" > "$W/k3.log" 2>&1
+grep -q 'KEM recipient (ML-KEM-1024 + P-256, Secure Enclave of a Mac)' "$W/k3.log" && grep -q 'post-quantum    complete' "$W/k3.log" \
+    && pass kem3-write || fail "kem3-write: $(cat "$W/k3.log")"
+expect_code kem3-kem2-opens 0 "$XIZ" list --identity "$F/identity-kem2.key" "$W/k3.xiz"
 # 1.15: composites made with a certificate (ECDSA P-256 + X.509 next to ML-DSA-87; one bit of the ML-DSA
 # half flipped) and with a high-level Secure Enclave key (P-256 + ML-DSA-87), written by Xipper.
 "$XIZ" history "$F/signed-cert-c.xiz" > "$W/hcc.log" 2>&1

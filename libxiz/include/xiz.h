@@ -127,9 +127,11 @@ typedef struct xiz_open_options {
 XIZ_API int xiz_parse_secret(const char *text, size_t len, uint8_t out[32]);
 
 /* Recipients' public keys (text forms of §13.3, §17, §26.1): xizpk1… and age1… (X25519, 32 bytes),
- * xizpq1… and age1pq1… (X-Wing, 1216 bytes), xizkem1… (kem 2, 1601 bytes: kem ‖ ML-KEM-1024 ‖ X25519).
- * Returns XIZ_SECRET_X25519, XIZ_SECRET_XWING or XIZ_SECRET_KEM2, the key in `out` (cap at least 1216;
- * 1601 for xizkem1…) and its length; XIZ_E_ARG when malformed. */
+ * xizpq1… and age1pq1… (X-Wing, 1216 bytes), xizkem1… (kem 2, 1601 bytes: kem ‖ ML-KEM-1024 ‖ X25519;
+ * kem 3, 1634 bytes: kem ‖ ML-KEM-1024 ‖ P-256, whose secret is in a Mac's Secure Enclave).
+ * Returns XIZ_SECRET_X25519, XIZ_SECRET_XWING or XIZ_SECRET_KEM2 (any xizkem1…, its kem in out[0]), the
+ * key in `out` (cap at least 1216; 1634 for xizkem1…, a smaller cap refuses kem 3 keys) and its
+ * length; XIZ_E_ARG when malformed. */
 XIZ_API int xiz_parse_public_key(const char *text, size_t len, uint8_t *out, size_t cap, size_t *out_len);
 /* A new identity: post_quantum 0 X25519, 1 X-Wing, 2 kem 2 (ML-KEM-1024 + X25519, XIZ 1.15). The
  * secret text (XIZ-SECRET-KEY-1-…, -PQ-1-… or -KEM-1-…, cap 72) and the public one to give senders
@@ -419,7 +421,8 @@ typedef struct xiz_stanza {
     int quantum_safe;            /* a quantum computer cannot open it: a password, a key file or an
                                     X-Wing key (0 for X25519, types 3 and 5 kind 2); for a threshold
                                     (4): fewer than k of its custodians are on X25519 */
-    int kem;                     /* KEM stanzas (10, 11, XIZ 1.15): the kem (2 = ML-KEM-1024 + X25519);
+    int kem;                     /* KEM stanzas (10, 11, XIZ 1.15): the kem (2 = ML-KEM-1024 + X25519,
+                                    3 = ML-KEM-1024 + P-256 in a Mac's Secure Enclave, not opened by libxiz);
                                     a kem this version does not know cannot be opened here */
 } xiz_stanza;
 
@@ -509,7 +512,8 @@ typedef struct xiz_writer xiz_writer;
 #define XIZ_RECIPIENT_X25519          3   /* public key, 32 bytes */
 #define XIZ_RECIPIENT_XWING           6   /* post-quantum public key, 1216 bytes (§17) */
 #define XIZ_RECIPIENT_PASSWORD_FACTOR 8   /* password and a 32-byte second factor (§24.3) */
-#define XIZ_RECIPIENT_KEM            10   /* KEM public key kem ‖ key: kem 2, 1601 bytes (XIZ 1.15, §26.1);
+#define XIZ_RECIPIENT_KEM            10   /* KEM public key kem ‖ key: kem 2, 1601 bytes; kem 3 (Secure
+                                             Enclave), 1634 bytes (XIZ 1.15, §26.1);
                                              custodians of this type are written as type 11 */
 
 typedef struct xiz_group_spec {     /* groups 1, 2…; group 0 is everything else */
@@ -526,7 +530,7 @@ typedef struct xiz_recipient {
     const uint8_t *factor;          /* PASSWORD_FACTOR: 32 bytes */
     const uint16_t *groups;         /* the groups it opens; NULL: every group */
     size_t group_count;
-    size_t public_key_length;       /* bytes at public_key (32, 1216 or 1601 for its type); 0: not checked
+    size_t public_key_length;       /* bytes at public_key (32, 1216, 1601 or 1634 for its type); 0: not checked
                                        (older callers), set it so a key of another type is refused */
 } xiz_recipient;
 

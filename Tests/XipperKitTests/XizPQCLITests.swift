@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+@testable import XipperKit
 
 /// `xipper` and post-quantum (STUDIO_XIZ_POSTQUANTUM phase 0): the X25519 warning, `--require-pq`,
 /// `xipper info` and its JSON (skipped when the binary is not built).
@@ -133,6 +134,35 @@ struct XizPQCLITests {
         #expect(pq.status == 0 && !pq.err.contains("warning"), "\(pq.err)")
     }
 
+    /// xipper-forensic signs with high-level and Secure Enclave keys: the archive, the case log and the
+    /// report with the whole key.
+    @Test(.enabled(if: exe != nil), .timeLimit(.minutes(1)))
+    func forensicHighLevelAndEnclave() throws {
+        let t = TempDir()
+        let forensic = URL(fileURLWithPath: Self.exe!).deletingLastPathComponent().appendingPathComponent("xipper-forensic").path
+        guard FileManager.default.isExecutableFile(atPath: forensic) else { return }
+        try Data((0..<50_000).map { UInt8($0 % 251) }).write(to: URL(fileURLWithPath: t.path + "/img.bin"))
+        var keys = [("hs.key", ["keygen", "--signing", "--pq", "--level", "5", "-o", "hs.key"], "xizsigc1")]
+        if XizEnclaveSigningKey.isAvailable {
+            keys.append(("se.key", ["keygen", "--signing", "--secure-enclave", "--level", "5", "-o", "se.key"], "xizsigc1"))
+            keys.append(("se65.key", ["keygen", "--signing", "--secure-enclave", "-o", "se65.key"], "xizsigse1"))
+        }
+        for (key, gen, prefix) in keys {
+            #expect(try run(gen, in: t.path).status == 0, "\(key)")
+            let c = "c-\(key).xfcase"
+            let n = try run(["case", "new", c, "--case", "C9", "--sign", key], in: t.path, exe: forensic)
+            #expect(n.status == 0 && !n.err.contains("warning"), "\(key): \(n.err)")
+            let a = try run(["acquire", "--image", "img.bin", "--in", c, "--sign", key], in: t.path, exe: forensic)
+            #expect(a.status == 0 && !a.err.contains("warning"), "\(key): \(a.err)")
+            let v = try run(["case", "verify", c], in: t.path, exe: forensic)
+            #expect(v.status == 0, "\(key): \(v.out)\(v.err)")
+            let log = (try? String(contentsOfFile: t.path + "/\(c)/case.log", encoding: .utf8)) ?? ""
+            #expect(log.contains("\"key\":\"\(prefix)") && !log.contains("\"key\":\"xizsig1"), "\(key)")
+            let r = try run(["report", "--check", "\(c)/evidence/R01/R01.report.pdf"], in: t.path, exe: forensic)
+            #expect(r.status == 0, "\(key): \(r.out)\(r.err)")
+        }
+    }
+
     /// XIZ 1.15 from the command line: `keygen --pq --level 5`, a KEM recipient, a composite signature.
     @Test(.enabled(if: exe != nil), .timeLimit(.minutes(1)))
     func highLevel() throws {
@@ -166,6 +196,18 @@ struct XizPQCLITests {
         let zh = try run(["history", "h.xiz"], in: t.path, exe: z)
         #expect(zh.status == 0 && zh.out.contains("xizsigc1:") && zh.out.contains("(Ed25519 + ML-DSA-87)  signature valid, chain ok"), "\(zh.out)")
         #expect(try run(["list", "--identity", "hs.key", "h.xiz"], in: t.path, exe: z).status != 0)
+
+        // libxiz writes to public keys (`xiz create --to`, a key text or a key file): Xipper opens.
+        let xw = try run(["keygen", "--pq", "-o", "xw.key"], in: t.path)
+        let zc = try run(["create", "--to", "hi.key", "--to", xw.out.trimmingCharacters(in: .whitespacesAndNewlines), "z.xiz", "src"], in: t.path, exe: z)
+        #expect(zc.status == 0, "\(zc.err)")
+        for key in ["hi.key", "xw.key"] {
+            try? FileManager.default.removeItem(atPath: t.path + "/zo")
+            try FileManager.default.createDirectory(atPath: t.path + "/zo", withIntermediateDirectories: true)
+            let ox = try run(["extract", "-q", "--identity", key, "-d", "zo", "z.xiz"], in: t.path)
+            #expect(ox.status == 0 && (try? String(contentsOfFile: t.path + "/zo/src/a.txt", encoding: .utf8)) == "ciao\n", "\(key): \(ox.err)")
+        }
+        #expect(try run(["create", "--to", "xizkem1AAAA", "bad.xiz", "src"], in: t.path, exe: z).status == 2)
     }
 
     /// `keygen --signing --secure-enclave --level 5`: P-256 + ML-DSA-87 in the Secure Enclave, a

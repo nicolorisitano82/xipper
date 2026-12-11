@@ -406,10 +406,11 @@
         <ul class="list">
           <li><strong>Per-folder access</strong><span>Several recipients, each with a password or a public key, post-quantum included. Each one sees and extracts only their own folders; the others don't even show up.</span></li>
           <li><strong>k-of-n unlock</strong><span>A folder opens only when, for example, 2 of 3 holders unlock it together (Shamir secret sharing).</span></li>
-          <li><strong>Signed history</strong><span>Every change is signed, chained to the previous one and optionally timestamped (RFC 3161). Anyone can check it without the password.</span></li>
+          <li><strong>Signed history</strong><span>Every change is signed, chained to the previous one and optionally timestamped (RFC 3161). Sign with a Xipper key, a certificate or smart card, or a key in the Secure Enclave, paired with ML-DSA for a post-quantum composite signature. Anyone can check it without the password.</span></li>
           <li><strong>Proof of one file</strong><span>Prove that a file belongs to a signed archive without handing over the rest (Merkle tree, RFC 6962).</span></li>
           <li><strong>Erasure</strong><span>Each file has its own key. Destroying the key makes that file unreadable in every version of the archive.</span></li>
-          <li><strong>Post-quantum</strong><span>Xipper tells you whether an archive resists a future quantum computer and warns about classic keys. From 3.7, keys and signatures at NIST level 5: ML-KEM-1024 + X25519 and Ed25519 + ML-DSA-87.</span></li>
+          <li><strong>Post-quantum</strong><span>Every archive shows its post-quantum status (complete, partial or classical); <em>Post-quantum only</em> refuses classic keys. New identities are X-Wing; the high level goes to NIST level 5, with ML-KEM-1024 + X25519 keys and Ed25519 + ML-DSA-87 signatures.</span></li>
+          <li><strong>Keys that can't be copied</strong><span>An identity can live in your Mac's Secure Enclave (ML-KEM-1024 + P-256): anyone can send you archives, only that Mac opens them.</span></li>
         </ul>
       </div>
       <figure>
@@ -425,8 +426,8 @@
       <h2>XIZ archives on Windows</h2>
       <p class="sub">Xipper itself is a Mac app. <strong>Xipper XIZ for Windows</strong> is a free companion app, so the people you send archives to can open them on a PC. It handles the XIZ format only.</p>
       <div class="grid">
-        <div class="card" data-glass="card"><h3>Open, verify, extract</h3><p>Browse an XIZ archive like a folder in File Explorer, extract all or part of it, verify it and repair a copy from the recovery record.</p></div>
-        <div class="card" data-glass="card"><h3>All of XIZ's protection</h3><p>Passwords, second factors, XIZ and age keys (including post-quantum), k-of-n holders and per-folder access. Each person opens only what's addressed to them.</p></div>
+        <div class="card" data-glass="card"><h3>Open, create, verify</h3><p>Browse an XIZ archive like a folder in File Explorer, extract all or part of it, create new ones, verify every signature (post-quantum included; signing stays on the Mac) and repair a copy from the recovery record.</p></div>
+        <div class="card" data-glass="card"><h3>All of XIZ's protection</h3><p>Passwords, second factors, XIZ and age keys (including post-quantum, high-level and Secure Enclave recipients), k-of-n holders and per-folder access. Each person opens only what's addressed to them.</p></div>
         <div class="card" data-glass="card"><h3>Nothing to install</h3><p>A single executable for Windows 10 and 11, on x86_64 and ARM64. MIT-licensed, in 7 languages. An early preview, tested under Wine.</p></div>
       </div>
       <div class="cta">
@@ -443,7 +444,7 @@
         <div class="wrap-in">
           <div>
             <h2>Xipper Forensic <span class="betatag" data-glass="badge">Beta</span></h2>
-            <p class="sub" style="margin-bottom:0">A separate app of the family: acquire disks, folders and images on a Mac with Apple silicon into signed forensic XIZ archives, with chain of custody, E01 export and a free verifier for Linux, Windows and macOS. In beta: validated on its test cases, use it alongside your established tools.</p>
+            <p class="sub" style="margin-bottom:0">A separate app of the family: acquire disks, folders and images on a Mac with Apple silicon into signed forensic XIZ archives, with chain of custody, post-quantum signatures on the archive, the case log and the reports, E01 export and a free verifier for Linux, Windows and macOS. In beta: validated on its test cases, use it alongside your established tools.</p>
           </div>
           <div class="cta" style="margin:0">
             <a class="btn primary" data-glass="button" data-material="tinted" data-class="bg-blue-600 text-white" href="xipper-forensic/">Learn more</a>
@@ -461,7 +462,7 @@
         <p class="sub">Everything the app does is also in the <code>xipper</code> command. <code>xipper mcp</code> runs an MCP server so AI agents can use archives, limited to the folders you allow and with an audit log of every action.</p>
         <ul class="list">
           <li><strong>Genomics built in</strong><span>Read and write CRAM 3.1. Write the <code>.bai</code>, <code>.csi</code>, <code>.crai</code>, <code>.fai</code> and tabix indexes, output BGZF that matches <code>bgzip</code>.</span></li>
-          <li><strong>Keys in the Keychain</strong><span>Refer to identities and signing keys as <code>keychain:NAME</code>. They unlock with Touch ID.</span></li>
+          <li><strong>Keys in the Keychain</strong><span>Refer to identities and signing keys as <code>keychain:NAME</code>. They unlock with Touch ID; <code>keygen --secure-enclave</code> keeps them in the Secure Enclave, <code>--require-pq</code> refuses classic keys.</span></li>
           <li><strong>Signed Apple Archives</strong><span>macOS's own <code>aea</code> tool can verify the signature.</span></li>
         </ul>
       </div>

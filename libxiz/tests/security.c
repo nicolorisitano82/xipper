@@ -2,6 +2,7 @@
  * plain XIZ 1.x) so every rule can be broken on purpose; fixtures written by Xipper are mutated
  * too. Usage: xiz_security <fixtures dir> <scratch dir> */
 #include "internal.h"
+#include "bearssl_ec.h"
 
 #include <stdio.h>
 #include <sys/stat.h>
@@ -1565,10 +1566,112 @@ static void test_kem_writer(const char *scratch) {
         CHECK(xiz_writer_create(&w, path, &o, 1, &e) == XIZ_E_ARG);
         r.public_key = k1; r.public_key_length = 1601;
     }
-    /* only kem 2 is written */
+    /* a kem 2 key with its kem byte changed to 3: 1601 bytes for a kem that needs 1634, refused */
     k1[0] = 3;
     CHECK(xiz_writer_create(&w, path, &o, 1, &e) != XIZ_OK);
     k1[0] = 2;
+}
+
+/* base64url without padding, for key texts built here. */
+static size_t b64url(const uint8_t *in, size_t n, char *out) {
+    static const char *al = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    size_t o = 0;
+    uint32_t acc = 0;
+    int bits = 0;
+    for (size_t i = 0; i < n; i++) {
+        acc = acc << 8 | in[i]; bits += 8;
+        while (bits >= 6) { bits -= 6; out[o++] = al[(acc >> bits) & 63]; }
+    }
+    if (bits) out[o++] = al[(acc << (6 - bits)) & 63];
+    out[o] = 0;
+    return o;
+}
+
+/* kem 3 (§26.1): libxiz writes to ML-KEM-1024 + P-256 keys (their secrets live in a Mac's Secure
+ * Enclave; Xipper opening what libxiz wrote is checked by XizKEM3Tests.libxizWritesXipperOpens). The key
+ * here: a kem 2 key's ML-KEM part and the P-256 generator. */
+static void test_kem3_writer(const char *scratch) {
+    char root[1024];
+    snprintf(root, sizeof root, "%s/kem3XXXXXX", scratch);
+    mkdir(scratch, 0755);
+    if (!mkdtemp(root)) { CHECK(0); return; }
+    char sec[96], pub[2200];
+    static uint8_t k2[1601], k3[1634], parsed[1634];
+    static char text[2300];
+    size_t kl;
+    CHECK(xiz_generate_identity(2, sec, sizeof sec, pub, sizeof pub) == XIZ_OK);
+    CHECK(xiz_parse_public_key(pub, strlen(pub), k2, sizeof k2, &kl) == XIZ_SECRET_KEM2);
+    k3[0] = 3;
+    memcpy(k3 + 1, k2 + 1, 1568);
+    static const uint8_t one[1] = {1};
+    CHECK(br_ec_p256_m31.mulgen(k3 + 1569, one, 1, BR_EC_secp256r1) == 65);
+    memcpy(text, "xizkem1", 7);
+    b64url(k3, sizeof k3, text + 7);
+    CHECK(xiz_parse_public_key(text, strlen(text), parsed, sizeof parsed, &kl) == XIZ_SECRET_KEM2 && kl == 1634 && parsed[0] == 3);
+    CHECK(xiz_parse_public_key(text, strlen(text), parsed, 1601, &kl) == XIZ_E_ARG);  /* cap too small for kem 3 */
+    xiz_recipient r[2];
+    memset(r, 0, sizeof r);
+    r[0].type = XIZ_RECIPIENT_KEM; r[0].label = "Mac"; r[0].public_key = k3; r[0].public_key_length = 1634;
+    r[1].type = XIZ_RECIPIENT_PASSWORD; r[1].label = "P"; r[1].password = "pw";
+    char path[1100];
+    snprintf(path, sizeof path, "%s/kem3.xiz", root);
+    xiz_writer_options o;
+    memset(&o, 0, sizeof o);
+    o.kdf_memory_kib = 19456; o.kdf_iterations = 1; o.kdf_parallelism = 1;
+    o.recipients = r; o.recipient_count = 2;
+    xiz_writer *w;
+    xiz_error e;
+    int rc = xiz_writer_create(&w, path, &o, 1, &e);
+    CHECK(rc == XIZ_OK);
+    if (rc != XIZ_OK) { fprintf(stderr, "  %s\n", e.message); return; }
+    CHECK(xiz_writer_add_data(w, "a.txt", "uno\n", 4, NULL, &e) == XIZ_OK && xiz_writer_finish(w, &e) == XIZ_OK);
+    size_t n;
+    uint8_t *b = slurp(path, &n);
+    CHECK(b != NULL);
+    if (!b) return;
+    CHECK(rd16(b + 10) == 15);
+    uint8_t *blk = b + XIZ_SUPERBLOCK;
+    size_t klen = rd32(b + 32);
+    size_t body = klen > 10 && XIZ_SUPERBLOCK + klen <= n ? find_stanza(blk, klen, 10) : 0;
+    CHECK(body && blk[body] == 3 && rd16(blk + body + 1) == 1633 && blk[body + 3 + 1568] == 0x04);
+    if (body) {  /* key id: SHA-256 of the 1634 bytes, kem byte included */
+        uint8_t h[32];
+        sha256(k3, sizeof k3, h);
+        CHECK(memcmp(blk + body + 3 + 1633, h, 8) == 0);
+    }
+    xiz_archive *a = NULL;
+    xiz_open_options oo;
+    memset(&oo, 0, sizeof oo);
+    oo.password = "pw";
+    xiz_source s;
+    xiz_source_memory(&s, b, n);
+    CHECK(xiz_open(&a, &s, &oo, &e) == XIZ_OK);
+    if (a) {
+        int seen = 0;
+        for (size_t i = 0; i < xiz_stanza_count(a); i++) {
+            xiz_stanza st;
+            xiz_get_stanza(a, i, &st);
+            if (st.type == 10) { seen++; CHECK(st.kem == 3 && st.quantum_safe && !st.opened); }
+        }
+        CHECK(seen == 1);
+        xiz_pq_report rep;
+        CHECK(xiz_pq_status(a, &rep, &e) == XIZ_OK && rep.encryption == XIZ_PQ_COMPLETE);
+        xiz_close(a);
+    }
+    free(b);
+    /* a point off the curve: the text and the writer refuse it */
+    k3[1600] ^= 1;
+    b64url(k3, sizeof k3, text + 7);
+    CHECK(xiz_parse_public_key(text, strlen(text), parsed, sizeof parsed, &kl) == XIZ_E_ARG);
+    CHECK(xiz_writer_create(&w, path, &o, 1, &e) != XIZ_OK);
+    k3[1600] ^= 1;
+    /* the compressed form (02/03) is not a kem 3 key */
+    k3[1569] = 0x02;
+    CHECK(xiz_writer_create(&w, path, &o, 1, &e) != XIZ_OK);
+    k3[1569] = 0x04;
+    /* 1601 bytes given for a kem 3 key: refused */
+    r[0].public_key_length = 1601;
+    CHECK(xiz_writer_create(&w, path, &o, 1, &e) == XIZ_E_ARG);
 }
 
 int main(int argc, char **argv) {
@@ -1586,6 +1689,7 @@ int main(int argc, char **argv) {
     test_pq_status(argv[2]);
     test_kem_stanza(argv[1]);
     test_kem_writer(argv[2]);
+    test_kem3_writer(argv[2]);
     test_fixture_flips(argv[1]);
     test_erased_slot(argv[1]);
     if (failures) { fprintf(stderr, "security: %d of %d checks failed\n", failures, checks); return 1; }

@@ -1,5 +1,7 @@
 # Xipper 0.9.0 beta4: note per i tester
 
+> **Documento storico** (beta 0.9, 2026). Molte limitazioni qui elencate non valgono più: le note aggiornate sono in [LEGGIMI.md](LEGGIMI.md).
+
 *Italiano · [English](BETA_TESTERS.en.md)*
 
 Grazie per provare Xipper! È un archiviatore per Mac con Apple Silicon (M1 o successivi) e **macOS 26 o successivo**. Crea, apre, verifica ed estrae archivi in modo veloce e sicuro.

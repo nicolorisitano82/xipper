@@ -1013,9 +1013,9 @@ private struct ArchiveInspector: View {
                                     ForEach(Array(info.recipients.enumerated()), id: \.offset) { _, r in
                                         HStack {
                                             Text(r.label.isEmpty ? String(localized: "senza nome") : r.label).font(.callout)
-                                            if r.kem == 2 {
+                                            if r.kem == 2 || r.kem == 3 {
                                                 Spacer()
-                                                Text("ML-KEM-1024").font(.caption).foregroundStyle(.secondary)
+                                                Text(r.kem == 3 ? "ML-KEM-1024, Secure Enclave" : "ML-KEM-1024").font(.caption).foregroundStyle(.secondary)
                                                     .help("Post-quantum, livello alto (XIZ 1.15)")
                                             } else if !r.quantumSafe {
                                                 Spacer()

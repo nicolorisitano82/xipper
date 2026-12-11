@@ -823,6 +823,11 @@ EN["Allineamenti"] = "Alignments"
 EN["ML-KEM-1024"] = "ML-KEM-1024"
 EN["Post-quantum, livello alto (ML-DSA-87, Xipper 3.7)"] = "Post-Quantum, High Level (ML-DSA-87, Xipper 3.7)"
 
+# 3.7: identities in the Secure Enclave (kem 3)
+EN["Nel Secure Enclave, livello alto (non copiabile, Xipper 3.7)…"] = "In the Secure Enclave, High Level (Cannot Be Copied, Xipper 3.7)…"
+EN["Identità nel Secure Enclave"] = "Identity in the Secure Enclave"
+EN["%@ (questo Mac)"] = "%@ (this Mac)"
+EN["L'identità nasce nel Secure Enclave di questo Mac e non ne esce mai: nessuno può copiarla, nemmeno tu. Chiunque può mandarti archivi con la sua chiave pubblica, ma solo questo Mac li apre: se il Mac si rompe, viene inizializzato o sostituito, quegli archivi non si aprono più con lei. Dai sempre anche un'altra chiave o una password per gli archivi importanti. ML-KEM-1024 + P-256 (post-quantum, livello alto); chi ti manda l'archivio deve avere Xipper 3.7 o successivo."] = "The identity is made in this Mac’s Secure Enclave and never leaves it: nobody can copy it, not even you. Anyone can send you archives with its public key, but only this Mac opens them: if the Mac breaks, is erased or replaced, those archives no longer open with it. For important archives always give another key or a password too. ML-KEM-1024 + P-256 (post-quantum, high level); whoever sends you the archive needs Xipper 3.7 or later."
 # 3.7: composite signatures with a certificate or the Secure Enclave
 EN["Nel Secure Enclave, livello alto (ML-DSA-87, Xipper 3.7)…"] = "In the Secure Enclave, High Level (ML-DSA-87, Xipper 3.7)…"
 EN["Insieme al certificato firma anche"] = "Together with the Certificate Also Sign With"

@@ -2,12 +2,12 @@
 
 *[Italiano](README.md) · English*
 
-A native archiver for macOS on Apple Silicon. It creates, extracts, verifies and encrypts ZIP (also bzip2, LZMA, xz, zstd, Deflate64, split volumes), 7z, tar (gz, bz2, xz, zst, lz4, br), lz4, brotli, cpio, Apple Archive and XIZ, Xipper's own format ([specification](docs/XIZ_SPEC.md)). It also opens RAR and RAR5 archives, encrypted RAR5 included. For genomics it converts BAM ↔ CRAM 3.1, writes BGZF/bgzip and the indexes samtools, bcftools and tabix use, and checks VCF/BCF/BAM/CRAM files.
+A native archiver for macOS on Apple Silicon. It creates, extracts, verifies and encrypts ZIP (also bzip2, LZMA, xz, zstd, Deflate64, split volumes), 7z, tar (gz, bz2, xz, zst, lz4, br), lz4, brotli, cpio, Apple Archive and XIZ, Xipper's own format ([specification](docs/XIZ_SPEC.md)). It also opens RAR and RAR5 archives, encrypted RAR5 included, and ISO, UDF and DMG images, read-only. For genomics it converts BAM ↔ CRAM 3.1, writes BGZF/bgzip and the indexes samtools, bcftools and tabix use, and checks VCF/BCF/BAM/CRAM files.
 
 | Compress | Browse, verify, repair |
 |---|---|
 | ![Xipper's main window: drop files to compress, with format, level and password](docs/screenshots/comprimi.png) | ![An XIZ archive open in Xipper: entries, inspector, verification and PAR2 recovery data](docs/screenshots/archivio.png) |
-| **Per-folder access (XIZ 1.3)** | **Signed history** |
+| **Per-folder access (XIZ)** | **Signed history** |
 | ![The Access sheet: reserved folders and who can open them](docs/screenshots/accesso.png) | ![The inspector with the signature of every change](docs/screenshots/firme.png) |
 
 It needs no third-party software at run time: the open-source codecs are compiled into the app (see [Vendor/README.md](Vendor/README.md)). The project documents are written in Italian.
@@ -17,7 +17,7 @@ It needs no third-party software at run time: the open-source codecs are compile
 - Core and CLI (phase 1, with 7z from phase 3): [FASE1.md](FASE1.md)
 - SwiftUI app (phase 2): [FASE2.md](FASE2.md) · UI specification: [docs/UI_SPEC.md](docs/UI_SPEC.md)
 - Benchmarks: [docs/BENCHMARK.md](docs/BENCHMARK.md)
-- Beta testers: [docs/BETA_TESTERS.en.md](docs/BETA_TESTERS.en.md)
+- Beta 0.9 notes (historical): [docs/BETA_TESTERS.en.md](docs/BETA_TESTERS.en.md)
 - Roadmap (in Italian): [docs/ROADMAP.md](docs/ROADMAP.md)
 - XIZ format specification: [docs/XIZ_SPEC.md](docs/XIZ_SPEC.md)
 - Genomics: [XIZ for genomics, study](docs/XIZ_GENOMICS_STUDY.md) · [XIG design](docs/XIG_DESIGN.md) · [MPEG-G study](docs/MPEGG_STUDY.md) (in Italian)
@@ -36,10 +36,10 @@ It needs no third-party software at run time: the open-source codecs are compile
 - **Zips for Windows.** No `.DS_Store` or `__MACOSX`, names in NFC and, on request (on by default in the app), names Windows can extract: no `: ? * " < > | \`, trailing dots or spaces, `CON`/`AUX`/`NUL`…, or names differing only in case (`xipper create --windows-names`).
 - **Edit archives without unpacking them.** Delete, rename and add entries; ZIP, 7z and XIZ keep untouched entries as they are (no recompression; in a solid 7z only the touched blocks).
 - **PAR2 recovery data.** Written from the specification, compatible with par2cmdline and MultiPar; damaged archives are repaired from the window or the CLI, also when data was shifted by an insertion or a deletion.
-- **XIZ for sensitive data** (XIZ 1.3, in the app and on the command line), features no common archive format has:
-  - **per-folder access:** several recipients (password or X25519 public key), each sees and extracts only its folders; the others do not even appear;
+- **XIZ for sensitive data** (XIZ 1.15, in the app and on the command line), features no common archive format has:
+  - **per-folder access:** several recipients (password or public key: X25519, post-quantum X-Wing, ML-KEM-1024 at the high level or in the Secure Enclave), each sees and extracts only its folders; the others do not even appear;
   - **k-of-n unlock:** a folder opens only when, say, 2 of 3 custodians unlock together (Shamir secret sharing);
-  - **signed history:** every change is signed (Ed25519), chained to the previous one and optionally time-stamped (RFC 3161); `xipper history` checks it without the password;
+  - **signed history:** every change is signed (Ed25519 with post-quantum ML-DSA, also with a certificate or in the Secure Enclave), chained to the previous one and optionally time-stamped (RFC 3161); `xipper history` checks it without the password;
   - **proof of one file:** prove that a file belongs to the signed archive without handing over the rest (Merkle tree, RFC 6962); anyone can verify it with the file alone;
   - **erasure:** in archives created as erasable each file has its own key; erasing it makes the content unreadable in every version of the archive (copies made earlier keep it);
   - **keys in the Keychain:** identities and signing keys stay in the macOS Keychain and are used with Touch ID (Settings › Keys); the `xipper` command uses them as `keychain:NAME`.
@@ -51,7 +51,7 @@ It needs no third-party software at run time: the open-source codecs are compile
   - Finder extension, Quick Actions, Quick Look previews and thumbnails.
   - Shortcuts actions (compress, extract, verify, list).
   - Notifications, Dock progress and an optional menu bar extra.
-  - English and Italian.
+  - Italian, English, German, French, Spanish, Japanese and Simplified Chinese (a text not yet translated shows in English).
 - **For scripts and AI agents.** A CLI (`xipper`) and an MCP server (`xipper mcp`) with a folder allowlist and audit log.
 
 ## Layout

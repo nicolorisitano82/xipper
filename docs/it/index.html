@@ -24,7 +24,7 @@
 <meta property="og:image" content="https://nicolorisitano82.github.io/xipper/screenshots/archivio.png">
 <meta property="og:image:width" content="1400">
 <meta property="og:image:height" content="885">
-<meta property="og:image:alt" content="Xipper, a native archiver for macOS">
+<meta property="og:image:alt" content="Xipper, archiviatore nativo per macOS">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Xipper — archiviatore nativo per macOS su Apple Silicon">
 <meta name="twitter:description" content="Xipper è un archiviatore veloce e nativo per Mac con Apple Silicon: ZIP, 7z, tar, RAR, Apple Archive e XIZ, con password AES-256, riparazione PAR2, Finder. Gratis, MIT.">
@@ -378,7 +378,12 @@
 <div class="card" data-glass="card"><h3>Cifratura forte</h3><p>AES-256 per ZIP e 7z (con nomi cifrati), AEA per Apple Archive, Argon2id con AES-256-GCM per XIZ. Password nel Portachiavi con Touch ID.</p></div>
 <div class="card" data-glass="card"><h3>ZIP che funzionano su Windows</h3><p>Niente <code>.DS_Store</code> né <code>__MACOSX</code>, nomi NFC e, su richiesta, nessun nome che Windows non sa estrarre.</p></div>
 <div class="card" data-glass="card"><h3>Integrato in macOS</h3><p>Estensione del Finder, Azioni rapide, anteprime Quick Look e miniature, Comandi Rapidi, avanzamento nel Dock e icona nella barra dei menu.</p></div>
-<div class="card" data-glass="card"><h3>XIZ per i dati riservati</h3><p>Il formato aperto di Xipper: accesso per cartella, sblocco k su n, cronologia firmata, prova di un file e cancellazione definitiva, con chiavi e firme post-quantum (dalla 3.7 al livello NIST 5). Si apre anche su Windows.</p></div>
+<div class="card" data-glass="card"><h3>Cambia formato in sicurezza</h3><p>Converti da ZIP a 7z e viceversa copiando i byte compressi così come sono. Xipper mostra prima il piano e verifica il nuovo archivio prima che prenda il nome.</p></div>
+<div class="card" data-glass="card"><h3>XIZ per i dati riservati</h3><p>Il <a href="https://nicolorisitano82.github.io/xipper/it/archivio-cifrato-accesso-cartelle/">formato aperto di Xipper</a>: accesso per cartella, sblocco k su n, cronologia firmata, prova di un file e cancellazione definitiva.</p></div>
+<div class="card" data-glass="card"><h3>Post-quantum</h3><p>Ogni archivio mostra il suo stato post-quantum (completo, parziale o classico) e <em>Solo post-quantum</em> rifiuta le chiavi classiche. Le nuove identità sono X-Wing; il livello alto arriva al livello NIST 5, con chiavi ML-KEM-1024 + X25519 e firme Ed25519 + ML-DSA-87.</p></div>
+<div class="card" data-glass="card"><h3>Chiavi che non si copiano</h3><p>Un'identità può stare nel Secure Enclave del Mac (ML-KEM-1024 + P-256): chiunque ti manda archivi, solo quel Mac li apre. Anche le firme possono nascere lì, o con un certificato o una smart card insieme a ML-DSA.</p></div>
+<div class="card" data-glass="card"><h3>Anche su Windows</h3><p><a href="https://github.com/nicolorisitano82/xipper/releases/tag/windows-v0.7.0">Xipper XIZ per Windows</a>, gratuito, apre, crea e verifica archivi XIZ su Windows 10 e 11; si firma solo sul Mac. Oppure <code>xiz</code>, la libreria C libxiz, su Linux, Windows e macOS.</p></div>
+<div class="card" data-glass="card"><h3>Xipper Forensic</h3><p>Un'app separata della famiglia, in beta: acquisisce dischi, cartelle e immagini in archivi XIZ forensi con catena di custodia, firme post-quantum su archivio, registro del caso e report, ed export E01. <a href="https://nicolorisitano82.github.io/xipper/it/xipper-forensic/">Scopri di più</a>.</p></div>
       </div>
       <div class="formats" aria-label="Formati supportati">
         <span class="chip">ZIP · ZIP64 · diviso</span><span class="chip">7z</span><span class="chip">tar · gz · bz2 · xz · zst · lz4 · br</span>

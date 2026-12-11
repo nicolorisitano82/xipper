@@ -48,7 +48,7 @@ xiz verify-proof proof.json file
 xiz cat archive.xiz path/in/archive > file
 ```
 
-**Ready-made builds** for Linux (x86_64, arm64), Windows (x86_64) and macOS are published with [Xipper Forensic 1.0](https://github.com/nicolorisitano82/xipper/releases/tag/forensic-v1.0.0). They predate XIZ 1.11 and 1.12, so they do not read tables, AI models or post-quantum signatures.
+**Ready-made builds** for Linux (x86_64, arm64), Windows (x86_64) and macOS are published with [Xipper Forensic 1.0](https://github.com/nicolorisitano82/xipper/releases/tag/forensic-v1.0.0). They predate XIZ 1.11 and 1.12, so they do not read tables, AI models or post-quantum signatures; builds that read XIZ 1.15 (high-level keys, composite signatures) come with Xipper 3.7.
 
 **An up-to-date `xiz`** can be built from the repository: the source is in `libxiz/`, and the format specification is in `docs/XIZ_SPEC.md`.
 

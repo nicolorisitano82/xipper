@@ -83,7 +83,9 @@ static const char *usage =
     "  forensic [--records] <archive>          forensic profile (XIZ 1.10): segments, frame hashes,\n"
     "                                         signatures, images against the source SHA-256\n"
     "  verify-proof <proof.json> <file>        check an xiz-proof-1 against a file\n"
-    "  create  [-l LEVEL] [--frame-size MiB] [--threads N] [--overwrite] <archive> <file|folder>...\n"
+    "  create  [-l LEVEL] [--frame-size MiB] [--threads N] [--overwrite] [--to KEY]... <archive> <file|folder>...\n"
+    "                                         --to: a recipient's public key (xizpk1…, xizpq1…, xizkem1…,\n"
+    "                                         age1…), as text or a file holding it; with a password, both open\n"
     "  append  <archive> [--add FILE[:PATH]]... [--delete PATH]... [--mkdir PATH]...\n"
     "  scrub   [--repair] <archive>           check every byte against the recovery record (§15);\n"
     "                                         --repair rebuilds damaged bytes in place, no password\n"
@@ -92,8 +94,9 @@ static const char *usage =
     "credentials (any command that opens an archive):\n"
     "  --password-env VAR    password from an environment variable (create/append: encrypt)\n"
     "  --password-stdin      one password per line on standard input (custodians: several)\n"
-    "  --identity FILE       secret key: X25519 (XIZ-SECRET-KEY-1-…), post-quantum or KEM (XIZ 1.15)\n"
-    "                        X-Wing (XIZ-SECRET-KEY-PQ-1-…), or age's (AGE-SECRET-KEY-1…,\n"
+    "  --identity FILE       secret key: X25519 (XIZ-SECRET-KEY-1-…), post-quantum X-Wing\n"
+    "                        (XIZ-SECRET-KEY-PQ-1-…), ML-KEM-1024 + X25519 (XIZ-SECRET-KEY-KEM-1-…,\n"
+    "                        XIZ 1.15), or age's (AGE-SECRET-KEY-1…,\n"
     "                        AGE-SECRET-KEY-PQ-1…), repeatable\n"
     "  --factor FILE         key file (XIZ-FACTOR-1-…) of a password with a second factor\n"
     "                        (XIZ 1.14), repeatable; passwords are used as typed (NFC)\n"
@@ -307,8 +310,11 @@ static int cmd_info(int argc, char **argv) {
                                      "key commitment", "KEM recipient", "KEM custodian share"};
         printf("key stanza      %s%s%s%s", names[st.type <= 11 ? st.type : 0], *st.label ? " \"" : "", st.label, *st.label ? "\"" : "");
         if (st.type == 4) printf(" (%d of %d)", st.k, st.n);
-        if (st.type == 10 || st.type == 11)
-            printf(st.kem == 2 ? " (ML-KEM-1024 + X25519)" : " (kem %d, unknown to this xiz)", st.kem);
+        if (st.type == 10 || st.type == 11) {
+            if (st.kem == 2) printf(" (ML-KEM-1024 + X25519)");
+            else if (st.kem == 3) printf(" (ML-KEM-1024 + P-256, Secure Enclave of a Mac)");
+            else printf(" (kem %d, unknown to this xiz)", st.kem);
+        }
         if (!st.quantum_safe) printf(" [X25519: not post-quantum]");
         printf("%s\n", st.opened ? " [opened]" : "");
     }
@@ -620,10 +626,41 @@ static int cmd_create(int argc, char **argv) {
     int overwrite = 0;
     const char *out = NULL;
     const char **inputs = calloc((size_t)argc + 1, sizeof(char *));
-    size_t ni = 0;
-    if (!inputs) die("out of memory");
+    size_t ni = 0, nr = 0;
+    xiz_recipient *rs = calloc((size_t)argc + 2, sizeof *rs);
+    uint8_t (*keys)[1634] = calloc((size_t)argc + 1, sizeof *keys);
+    if (!inputs || !rs || !keys) die("out of memory");
     for (int i = 0; i < argc; i++) {
-        if (!strcmp(argv[i], "-l") && i + 1 < argc) wo.level = atoi(argv[++i]);
+        if (!strcmp(argv[i], "--to") && i + 1 < argc) {
+            const char *spec = argv[++i];
+            char text[8192];
+            size_t tl = 0;
+            FILE *f = strncmp(spec, "xiz", 3) && strncmp(spec, "age1", 4) ? fopen(spec, "rb") : NULL;
+            if (f) {  /* a key file: its first key line */
+                char line[8192];
+                while (fgets(line, sizeof line, f))
+                    if (!strncmp(line, "xiz", 3) || !strncmp(line, "age1", 4) || strstr(line, "public key: ")) {
+                        const char *p = strstr(line, "public key: ");
+                        p = p ? p + 12 : line;
+                        tl = strcspn(p, "\r\n");
+                        memcpy(text, p, tl);
+                        break;
+                    }
+                fclose(f);
+            } else {
+                tl = strlen(spec) < sizeof text ? strlen(spec) : 0;
+                memcpy(text, spec, tl);
+            }
+            size_t kl = 0;
+            int kind = xiz_parse_public_key(text, tl, keys[nr], sizeof keys[nr], &kl);
+            if (kind < 0) { fprintf(stderr, "xiz: create: --to %s: not a public key\n", spec); exit(2); }
+            rs[nr].type = kind == XIZ_SECRET_X25519 ? XIZ_RECIPIENT_X25519 : kind == XIZ_SECRET_XWING ? XIZ_RECIPIENT_XWING : XIZ_RECIPIENT_KEM;
+            rs[nr].public_key = keys[nr];
+            rs[nr].public_key_length = kl;
+            rs[nr].label = "";
+            nr++;
+        }
+        else if (!strcmp(argv[i], "-l") && i + 1 < argc) wo.level = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--frame-size") && i + 1 < argc) wo.frame_size = (uint32_t)atoi(argv[++i]) << 20;
         else if (!strcmp(argv[i], "--threads") && i + 1 < argc) wo.threads = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--overwrite")) overwrite = 1;
@@ -631,7 +668,11 @@ static int cmd_create(int argc, char **argv) {
         else inputs[ni++] = argv[i];
     }
     if (!out || !ni) die("create: archive and inputs needed");
-    if (n_passwords) wo.password = passwords[0];
+    if (nr) {  /* recipients: a password, if any, is one more of them */
+        if (n_passwords) { rs[nr].type = XIZ_RECIPIENT_PASSWORD; rs[nr].password = passwords[0]; rs[nr].label = ""; nr++; }
+        wo.recipients = rs;
+        wo.recipient_count = nr;
+    } else if (n_passwords) wo.password = passwords[0];
     const char *kdf = getenv("XIZ_TEST_FAST_KDF");  /* tests only: minimum Argon2id cost */
     if (kdf && *kdf == '1') { wo.kdf_memory_kib = 19456; wo.kdf_iterations = 1; wo.kdf_parallelism = 1; }
     xiz_writer *w;
@@ -652,7 +693,10 @@ static int cmd_create(int argc, char **argv) {
         }
     }
     free(inputs);
-    if (xiz_writer_finish(w, &err)) { fprintf(stderr, "xiz: %s\n", err.message); return 1; }
+    int rc = xiz_writer_finish(w, &err);
+    free(rs);
+    free(keys);
+    if (rc) { fprintf(stderr, "xiz: %s\n", err.message); return 1; }
     return 0;
 }
 

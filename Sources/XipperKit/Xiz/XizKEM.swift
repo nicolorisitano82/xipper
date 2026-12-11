@@ -1,4 +1,5 @@
 import CryptoKit
+import Security
 import Foundation
 
 /// SHAKE-256 (FIPS 202): CryptoKit has SHA3 but no XOF. Used only to expand a 32-byte KEM seed
@@ -78,14 +79,34 @@ enum Keccak {
 /// is `kem ‖ key`, so its key id (SHA-256, first 8 bytes) never collides across algorithms.
 enum XizKEM {
     static let mlkem1024X25519: UInt8 = 2
+    /// kem 3: ML-KEM-1024 + ECDH P-256, both secret keys in a Mac's Secure Enclave.
+    static let mlkem1024P256: UInt8 = 3
     /// ML-KEM-1024 (1568) + X25519 (32), with the `kem` byte in front.
     static let kem2PublicKeySize = 1 + 1568 + 32, kem2CiphertextSize = 1568 + 32
+    /// ML-KEM-1024 (1568) + P-256 (X9.63 uncompressed, 65), with the `kem` byte in front.
+    static let kem3PublicKeySize = 1 + 1568 + 65, kem3CiphertextSize = 1568 + 65
     static let kem2Label = Array("XIZ115-1024".utf8)
+    static let kem3Label = Array("XIZ115-1024-P256".utf8)
 
     /// The ciphertext length fixed for a `kem`, or nil when this reader does not know it.
-    static func ciphertextSize(_ kem: UInt8) -> Int? { kem == mlkem1024X25519 ? kem2CiphertextSize : nil }
+    static func ciphertextSize(_ kem: UInt8) -> Int? {
+        kem == mlkem1024X25519 ? kem2CiphertextSize : kem == mlkem1024P256 ? kem3CiphertextSize : nil
+    }
 
-    static func isKEMPublicKey(_ raw: [UInt8]) -> Bool { raw.count == kem2PublicKeySize && raw[0] == mlkem1024X25519 }
+    static func isKEMPublicKey(_ raw: [UInt8]) -> Bool {
+        (raw.count == kem2PublicKeySize && raw[0] == mlkem1024X25519) || (raw.count == kem3PublicKeySize && raw[0] == mlkem1024P256)
+    }
+
+    /// Both halves of a KEM public key are well formed (ML-KEM-1024 key, X25519 or P-256 point).
+    static func isValidKEMPublicKey(_ raw: [UInt8]) -> Bool {
+        guard isKEMPublicKey(raw), (try? MLKEM1024.PublicKey(rawRepresentation: raw[1..<1569])) != nil else { return false }
+        return raw[0] == mlkem1024X25519 || (try? P256.KeyAgreement.PublicKey(x963Representation: raw[1569...])) != nil
+    }
+
+    /// For people: the kind of a KEM key.
+    static func name(_ kem: UInt8) -> String {
+        kem == mlkem1024X25519 ? "ML-KEM-1024 + X25519" : kem == mlkem1024P256 ? "ML-KEM-1024 + P-256, Secure Enclave" : "kem \(kem)"
+    }
 
     /// The secret key of kem 2, from its 32-byte seed: SHAKE-256(seed, 96) = d ‖ z ‖ sk_X, as X-Wing.
     struct Kem2Key: @unchecked Sendable {
@@ -123,15 +144,69 @@ enum XizKEM {
         }
     }
 
-    /// SHA3-256(ss_M ‖ ss_X ‖ ct_X ‖ pk_X ‖ "XIZ115-1024"): ML-KEM is IND-CCA, so only the
-    /// classical half needs its ciphertext and key bound (the X-Wing argument).
-    static func combine(_ ssM: SymmetricKey, _ ssX: SharedSecret, ctX: [UInt8], pkX: [UInt8]) -> SymmetricKey {
+    /// kem 3 (§26.1): a key whose two halves were made and stay in this Mac's Secure Enclave,
+    /// ML-KEM-1024 and P-256 key agreement. What it keeps are the Secure Enclave's blobs.
+    struct Kem3Key: @unchecked Sendable {
+        let mlkem: SecureEnclave.MLKEM1024.PrivateKey
+        let p256: SecureEnclave.P256.KeyAgreement.PrivateKey
+
+        /// A new key, made inside the Secure Enclave; usable only while the Mac is unlocked.
+        static func generate() throws -> Kem3Key {
+            guard SecureEnclave.isAvailable else { throw XipperError.unsupported("this Mac has no Secure Enclave") }
+            guard let ac = SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, .privateKeyUsage, nil) else {
+                throw XipperError.unsupported("Secure Enclave access control")
+            }
+            return Kem3Key(mlkem: try SecureEnclave.MLKEM1024.PrivateKey(accessControl: ac),
+                           p256: try SecureEnclave.P256.KeyAgreement.PrivateKey(accessControl: ac))
+        }
+
+        /// From the blobs: u16 length (big-endian) ‖ P-256 blob ‖ ML-KEM-1024 blob.
+        init(blobs raw: [UInt8]) throws {
+            guard raw.count > 2 else { throw XipperError.invalidArgument("not an XIZ Secure Enclave key") }
+            let n = Int(raw[0]) << 8 | Int(raw[1])
+            guard raw.count > 2 + n else { throw XipperError.invalidArgument("not an XIZ Secure Enclave key") }
+            do {
+                p256 = try SecureEnclave.P256.KeyAgreement.PrivateKey(dataRepresentation: Data(raw[2..<(2 + n)]))
+                mlkem = try SecureEnclave.MLKEM1024.PrivateKey(dataRepresentation: Data(raw[(2 + n)...]))
+            } catch {
+                throw XipperError.invalidArgument("this Secure Enclave key belongs to another Mac (or was reset)")
+            }
+        }
+        init(mlkem: SecureEnclave.MLKEM1024.PrivateKey, p256: SecureEnclave.P256.KeyAgreement.PrivateKey) {
+            self.mlkem = mlkem
+            self.p256 = p256
+        }
+
+        var blobs: [UInt8] {
+            let a = Array(p256.dataRepresentation)
+            return [UInt8(a.count >> 8), UInt8(a.count & 0xFF)] + a + Array(mlkem.dataRepresentation)
+        }
+
+        /// `kem ‖ pk_M ‖ pk_P` (X9.63 uncompressed).
+        var publicKey: [UInt8] {
+            [mlkem1024P256] + Array(mlkem.publicKey.rawRepresentation) + Array(p256.publicKey.x963Representation)
+        }
+
+        func decapsulate(_ ct: [UInt8]) throws -> SymmetricKey {
+            guard ct.count == kem3CiphertextSize, ct[1568] == 0x04 else { throw XipperError.corrupt("XIZ KEM ciphertext") }
+            let ssM = try mlkem.decapsulate(Data(ct[0..<1568]))
+            let ctP = Array(ct[1568...])
+            // An invalid point is refused by CryptoKit; P-256 has no small subgroup.
+            let ssP = try p256.sharedSecretFromKeyAgreement(with: try P256.KeyAgreement.PublicKey(x963Representation: ctP))
+            return combine(ssM, ssP, ctX: ctP, pkX: Array(p256.publicKey.x963Representation), label: kem3Label)
+        }
+    }
+
+    /// SHA3-256(ss_M ‖ ss_X ‖ ct_X ‖ pk_X ‖ label), "XIZ115-1024" for kem 2, "XIZ115-1024-P256" for
+    /// kem 3: ML-KEM is IND-CCA, so only the classical half needs its ciphertext and key bound (the
+    /// X-Wing argument).
+    static func combine(_ ssM: SymmetricKey, _ ssX: SharedSecret, ctX: [UInt8], pkX: [UInt8], label: [UInt8] = kem2Label) -> SymmetricKey {
         var h = SHA3_256()
         ssM.withUnsafeBytes { h.update(bufferPointer: $0) }
         ssX.withUnsafeBytes { h.update(bufferPointer: $0) }
         h.update(data: ctX)
         h.update(data: pkX)
-        h.update(data: kem2Label)
+        h.update(data: label)
         var d = Array(h.finalize())
         defer { d.withUnsafeMutableBytes { _ = memset_s($0.baseAddress, $0.count, 0, $0.count) } }
         return SymmetricKey(data: d)
@@ -141,6 +216,15 @@ enum XizKEM {
     static func encapsulate(_ publicKey: [UInt8]) throws -> (ciphertext: [UInt8], shared: SymmetricKey) {
         guard isKEMPublicKey(publicKey) else { throw XipperError.invalidArgument("not a KEM public key") }
         let pkM = try MLKEM1024.PublicKey(rawRepresentation: publicKey[1..<1569])
+        if publicKey[0] == mlkem1024P256 {
+            // kem 3: ML-KEM-1024 + an ephemeral P-256 key agreement; ct_P is its X9.63 public key.
+            let pkP = Array(publicKey[1569...])
+            let r = try pkM.encapsulate()
+            let eph = P256.KeyAgreement.PrivateKey()
+            let ctP = Array(eph.publicKey.x963Representation)
+            let ssP = try eph.sharedSecretFromKeyAgreement(with: try P256.KeyAgreement.PublicKey(x963Representation: pkP))
+            return (Array(r.encapsulated) + ctP, combine(r.sharedSecret, ssP, ctX: ctP, pkX: pkP, label: kem3Label))
+        }
         let pkX = Array(publicKey[1569...])
         let r = try pkM.encapsulate()
         let eph = Curve25519.KeyAgreement.PrivateKey()

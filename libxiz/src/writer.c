@@ -884,9 +884,11 @@ static int recipient_kind_ok(int t) {
 
 static size_t label_len(const char *l) { return l ? strlen(l) : 0; }
 
-/* Credential header lengths: password (Argon2id) 44, X25519 40, X-Wing 1128, kem 2 3 + 1600 + 8. */
-static size_t cred_len(int t) {
-    return t == XIZ_RECIPIENT_PASSWORD ? 44 : t == XIZ_RECIPIENT_X25519 ? 40 : t == XIZ_RECIPIENT_KEM ? 3 + XIZ_KEM2_CIPHERTEXT + 8 : 1128;
+/* Credential header lengths: password (Argon2id) 44, X25519 40, X-Wing 1128, kem 2 3 + 1600 + 8,
+ * kem 3 3 + 1633 + 8 (the kem byte is the key's first). */
+static size_t cred_len(int t, const uint8_t *pub) {
+    if (t == XIZ_RECIPIENT_KEM) return 3 + (pub && pub[0] == 3 ? XIZ_KEM3_CIPHERTEXT : XIZ_KEM2_CIPHERTEXT) + 8;
+    return t == XIZ_RECIPIENT_PASSWORD ? 44 : t == XIZ_RECIPIENT_X25519 ? 40 : 1128;
 }
 
 /* Writes the credential header of `t` into `h` and derives its key-encryption key. */
@@ -901,7 +903,8 @@ static int put_credential(wbuf *h, int t, const char *password, const uint8_t *p
         return XIZ_OK;
     }
     if (!pub) return FAIL(XIZ_E_ARG, "a key recipient without a public key");
-    size_t want = t == XIZ_RECIPIENT_X25519 ? 32 : t == XIZ_RECIPIENT_XWING ? 1216 : XIZ_KEM2_PUBLIC;
+    size_t want = t == XIZ_RECIPIENT_X25519 ? 32 : t == XIZ_RECIPIENT_XWING ? 1216 : kem_public_length(pub[0]);
+    if (t == XIZ_RECIPIENT_KEM && !want) return FAIL(XIZ_E_ARG, "KEM %d: unknown kem (2 and 3 are written)", pub[0]);
     if (publen && publen != want) return FAIL(XIZ_E_ARG, "a public key of %zu bytes for a recipient that needs %zu", publen, want);
     uint8_t id[32];
     if (t == XIZ_RECIPIENT_X25519) {
@@ -922,18 +925,18 @@ static int put_credential(wbuf *h, int t, const char *password, const uint8_t *p
         return XIZ_OK;
     }
     if (t == XIZ_RECIPIENT_KEM) {  /* kem u8, ct_length u16, ciphertext, key id (§26.1) */
-        if (pub[0] != 2) return FAIL(XIZ_E_ARG, "KEM %d: only kem 2 (ML-KEM-1024 + X25519) is written", pub[0]);
-        uint8_t *kct = malloc(XIZ_KEM2_CIPHERTEXT), kss[32], info[13];
+        size_t ctl = kem_ciphertext_length(pub[0]);
+        uint8_t *kct = malloc(ctl), kss[32], info[13];
         if (!kct) return FAIL(XIZ_E_NOMEM, "out of memory");
-        if (!kem2_encap(pub, kct, kss)) { free(kct); return FAIL(XIZ_E_ARG, "invalid KEM public key"); }
-        sha256(pub, XIZ_KEM2_PUBLIC, id);
+        if (!(pub[0] == 2 ? kem2_encap(pub, kct, kss) : kem3_encap(pub, kct, kss))) { free(kct); return FAIL(XIZ_E_ARG, "invalid KEM public key"); }
+        sha256(pub, want, id);
         memcpy(info, "xiz/1.15/kem", 12);
         info[12] = pub[0];
         hkdf_sha256_info(kss, 32, id, 8, info, sizeof info, kek, 32);
         secure_zero(kss, 32);
         wb_u8(h, pub[0]);
-        wb_u16(h, XIZ_KEM2_CIPHERTEXT);
-        wb_put(h, kct, XIZ_KEM2_CIPHERTEXT);
+        wb_u16(h, (uint16_t)ctl);
+        wb_put(h, kct, ctl);
         wb_put(h, id, 8);
         free(kct);
         return XIZ_OK;
@@ -1050,7 +1053,7 @@ static int setup_directory(xiz_writer *w, const xiz_writer_options *o, xiz_error
             if (!r->password || !r->factor) return FAIL(XIZ_E_ARG, "recipient %zu: password and factor", i + 1);
             h = 52;
         } else if (recipient_kind_ok(r->type)) {
-            h = cred_len(r->type);
+            h = cred_len(r->type, r->public_key);
             if (r->type == XIZ_RECIPIENT_KEM) has_kem = 1;
         } else {
             return FAIL(XIZ_E_ARG, "recipient %zu: type %d", i + 1, r->type);
@@ -1069,7 +1072,7 @@ static int setup_directory(xiz_writer *w, const xiz_writer_options *o, xiz_error
             const xiz_custodian *cu = &th->custodians[c];
             size_t cl = label_len(cu->label);
             if (!recipient_kind_ok(cu->type) || cl > 255) return FAIL(XIZ_E_ARG, "custodian %zu: type or label", c + 1);
-            total += 3 + (cu->type == XIZ_RECIPIENT_XWING || cu->type == XIZ_RECIPIENT_KEM ? 2 : 3) + cred_len(cu->type) + 1 + cl + 28 + 32;
+            total += 3 + (cu->type == XIZ_RECIPIENT_XWING || cu->type == XIZ_RECIPIENT_KEM ? 2 : 3) + cred_len(cu->type, cu->public_key) + 1 + cl + 28 + 32;
             if (cu->type == XIZ_RECIPIENT_KEM) has_kem = 1;
             stanzas++;
         }

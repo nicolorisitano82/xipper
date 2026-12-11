@@ -412,10 +412,10 @@ PAGES = {
             lead="With ZIP or 7z, whoever has the password sees everything. XIZ, Xipper's open format, lets you give each person access to their own folders only — the other folders don't even show up.",
             sections=[
                 ("What XIZ can do", [("ul", [
-                    "<strong>Per-folder access:</strong> several recipients, each with a password or a public key (X25519, post-quantum X-Wing or, from Xipper 3.7, ML-KEM-1024 + X25519 at NIST level 5). Keys live in the Keychain and unlock with Touch ID.",
-                    "<strong>Post-quantum status:</strong> from Xipper 3.6, Xipper and the Windows app tell you whether an archive resists a future quantum computer (yes, partial or no), warn about classic keys and can refuse them.",
+                    "<strong>Per-folder access:</strong> several recipients, each with a password or a public key (X25519, post-quantum X-Wing or, from Xipper 3.7, ML-KEM-1024 + X25519 at NIST level 5). Keys live in the Keychain and unlock with Touch ID; from 3.7 an identity can also live in the Mac's Secure Enclave (ML-KEM-1024 + P-256), where it can't be copied and only that Mac opens what's sent to it.",
+                    "<strong>Post-quantum status:</strong> from Xipper 3.7, Xipper, <code>xiz</code> and the Windows app tell you whether an archive resists a future quantum computer (complete, partial or classical), warn about classic keys and, with <em>Post-quantum only</em>, refuse them.",
                     "<strong>k-of-n unlock:</strong> a folder opens only when, for example, 2 of 3 holders unlock it together (Shamir secret sharing).",
-                    "<strong>Signed history:</strong> every change is signed (Ed25519, optionally with ML-DSA-65 or, from Xipper 3.7, ML-DSA-87), chained to the previous one and optionally timestamped (RFC 3161). Anyone can check it without the password.",
+                    "<strong>Signed history:</strong> every change is signed (Ed25519, optionally with ML-DSA-65 or, from Xipper 3.7, ML-DSA-87), chained to the previous one and optionally timestamped (RFC 3161). From 3.7 a certificate, a smart card or a Secure Enclave key can sign together with ML-DSA, as one composite post-quantum signature. Anyone can check it without the password.",
                     "<strong>Proof of one file:</strong> prove a file belongs to a signed archive without handing over the rest (Merkle tree, RFC 6962).",
                     "<strong>Erasure:</strong> each file has its own key; destroying it makes the file unreadable in every version.",
                     "<strong>Password plus key file:</strong> an archive that opens only with both, so a stolen archive can't even be brute-forced.",
@@ -428,7 +428,7 @@ PAGES = {
                 ]),
             ],
             faq=[
-                ("Is XIZ encryption standard?", "It uses standard primitives: Argon2id, AES-256-GCM, X25519, ML-KEM-768 and ML-KEM-1024, Ed25519, ML-DSA-65 and ML-DSA-87 (FIPS 203 and 204), as described in the public specification."),
+                ("Is XIZ encryption standard?", "It uses standard primitives: Argon2id, AES-256-GCM, X25519, X-Wing, P-256, ML-KEM-768 and ML-KEM-1024, Ed25519, ML-DSA-65 and ML-DSA-87 (FIPS 203 and 204), as described in the public specification."),
                 ("Can a recipient tell which other folders exist?", "No. Folders a recipient can't open don't appear in their listing."),
                 ("Is XIZ safe against quantum computers?", "Passwords and post-quantum keys are: an archive recorded today stays closed for a future quantum computer. Classic X25519 keys are not, and Xipper marks them and can refuse them. From Xipper 3.7 the strongest level is ML-KEM-1024 + X25519 for keys and Ed25519 + ML-DSA-87 for signatures."),
             ],
@@ -442,10 +442,10 @@ PAGES = {
             lead="Con ZIP o 7z chi ha la password vede tutto. XIZ, il formato aperto di Xipper, ti permette di dare a ciascuno accesso solo alle proprie cartelle: le altre non compaiono nemmeno.",
             sections=[
                 ("Cosa fa XIZ", [("ul", [
-                    "<strong>Accesso per cartella:</strong> più destinatari, ognuno con password o chiave pubblica (X25519, X-Wing post-quantum o, da Xipper 3.7, ML-KEM-1024 + X25519 al livello NIST 5). Le chiavi stanno nel Portachiavi e si sbloccano con Touch ID.",
-                    "<strong>Stato post-quantum:</strong> da Xipper 3.6, Xipper e l'app Windows dicono se un archivio resiste a un futuro computer quantistico (sì, parziale o no), avvisano delle chiavi classiche e possono rifiutarle.",
+                    "<strong>Accesso per cartella:</strong> più destinatari, ognuno con password o chiave pubblica (X25519, X-Wing post-quantum o, da Xipper 3.7, ML-KEM-1024 + X25519 al livello NIST 5). Le chiavi stanno nel Portachiavi e si sbloccano con Touch ID; dalla 3.7 un'identità può stare anche nel Secure Enclave del Mac (ML-KEM-1024 + P-256), dove non si copia e solo quel Mac apre ciò che le viene mandato.",
+                    "<strong>Stato post-quantum:</strong> da Xipper 3.7, Xipper, <code>xiz</code> e l'app Windows dicono se un archivio resiste a un futuro computer quantistico (completo, parziale o classico), avvisano delle chiavi classiche e, con <em>Solo post-quantum</em>, le rifiutano.",
                     "<strong>Sblocco k su n:</strong> una cartella si apre solo quando, per esempio, 2 custodi su 3 la sbloccano insieme (condivisione del segreto di Shamir).",
-                    "<strong>Cronologia firmata:</strong> ogni modifica è firmata (Ed25519, anche con ML-DSA-65 o, da Xipper 3.7, ML-DSA-87), concatenata alla precedente e con marca temporale opzionale (RFC 3161). Chiunque la verifica senza password.",
+                    "<strong>Cronologia firmata:</strong> ogni modifica è firmata (Ed25519, anche con ML-DSA-65 o, da Xipper 3.7, ML-DSA-87), concatenata alla precedente e con marca temporale opzionale (RFC 3161). Dalla 3.7 un certificato, una smart card o una chiave nel Secure Enclave possono firmare insieme a ML-DSA, in un'unica firma composita post-quantum. Chiunque la verifica senza password.",
                     "<strong>Prova di un file:</strong> dimostri che un file appartiene a un archivio firmato senza consegnare il resto (albero di Merkle, RFC 6962).",
                     "<strong>Cancellazione:</strong> ogni file ha la sua chiave; distruggerla rende il file illeggibile in tutte le versioni.",
                     "<strong>Password più file chiave:</strong> un archivio che si apre solo con entrambi, così chi lo ruba non può nemmeno tentare le password.",
@@ -458,7 +458,7 @@ PAGES = {
                 ]),
             ],
             faq=[
-                ("La cifratura di XIZ è standard?", "Usa primitive standard: Argon2id, AES-256-GCM, X25519, ML-KEM-768 e ML-KEM-1024, Ed25519, ML-DSA-65 e ML-DSA-87 (FIPS 203 e 204), come descritto nella specifica pubblica."),
+                ("La cifratura di XIZ è standard?", "Usa primitive standard: Argon2id, AES-256-GCM, X25519, X-Wing, P-256, ML-KEM-768 e ML-KEM-1024, Ed25519, ML-DSA-65 e ML-DSA-87 (FIPS 203 e 204), come descritto nella specifica pubblica."),
                 ("Un destinatario capisce quali altre cartelle esistono?", "No. Le cartelle che non può aprire non compaiono nel suo elenco."),
                 ("XIZ è sicuro contro i computer quantistici?", "Le password e le chiavi post-quantum sì: un archivio registrato oggi resta chiuso anche per un futuro computer quantistico. Le chiavi classiche X25519 no, e Xipper le segnala e può rifiutarle. Da Xipper 3.7 il livello più alto è ML-KEM-1024 + X25519 per le chiavi ed Ed25519 + ML-DSA-87 per le firme."),
             ],
@@ -471,6 +471,9 @@ PAGES = {
             description="Xipper XIZ for Windows opens, verifies and extracts XIZ archives on Windows 10 and 11 (x64 and ARM64): passwords, keys, per-folder access. Free, no install.",
             h1="Open XIZ archives on Windows",
             lead="Someone sent you a .xiz file from a Mac? Xipper XIZ for Windows is a free companion app that opens it on a PC. It handles the XIZ format only.",
+            download=WINDOWS,
+            download_label="Download for Windows",
+            cta_full="Xipper XIZ for Windows is free and open source, for Windows 10 and 11 on x86_64 and ARM64.",
             sections=[
                 ("What it does", [("ul", [
                     "Browse an XIZ archive like a folder in File Explorer; extract all of it or part of it.",
@@ -482,12 +485,12 @@ PAGES = {
                     "A single executable for Windows 10 and 11, on x86_64 and ARM64, in 7 languages, MIT-licensed. <a href=\"" + WINDOWS + "\">Download it from GitHub</a>.",
                 ]),
                 ("Current limits", [
-                    "It's an early preview, tested under Wine but not yet on a real Windows PC. Signatures and Apple codecs (LZRAVEN, LZMESH) aren't supported yet.",
+                    "It's an early preview, tested under Wine but not yet on a real Windows PC. It verifies signatures, post-quantum and composite included, but doesn't sign: signing is done with Xipper on a Mac. Apple codecs (LZRAVEN, LZMESH) aren't supported yet.",
                 ]),
             ],
             faq=[
                 ("Can 7-Zip or WinRAR open .xiz files?", "No, XIZ is Xipper's own format. Use Xipper XIZ for Windows, or the <code>xiz</code> command-line tool built from libxiz."),
-                ("Do I need a Mac to create XIZ archives?", "No, the Windows app can create them too, without signatures for now."),
+                ("Do I need a Mac to create XIZ archives?", "No, the Windows app can create them too, also for high-level and Secure Enclave recipients; signing is done with Xipper on a Mac."),
             ],
             related=["encrypted-archive-per-folder-access", "zip-for-windows-from-mac", "password-protect-zip-mac"],
         ),
@@ -497,6 +500,9 @@ PAGES = {
             description="Xipper XIZ per Windows apre, verifica ed estrae archivi XIZ su Windows 10 e 11 (x64 e ARM64): password, chiavi, accesso per cartella. Gratis, senza installazione.",
             h1="Aprire gli archivi XIZ su Windows",
             lead="Ti hanno mandato un file .xiz da un Mac? Xipper XIZ per Windows è un'app gratuita che lo apre su un PC. Gestisce solo il formato XIZ.",
+            download=WINDOWS,
+            download_label="Scarica per Windows",
+            cta_full="Xipper XIZ per Windows è gratuito e open source, per Windows 10 e 11 su x86_64 e ARM64.",
             sections=[
                 ("Cosa fa", [("ul", [
                     "Sfogli un archivio XIZ come una cartella in Esplora file; estrai tutto o solo una parte.",
@@ -508,12 +514,12 @@ PAGES = {
                     "Un solo eseguibile per Windows 10 e 11, su x86_64 e ARM64, in 7 lingue, licenza MIT. <a href=\"" + WINDOWS + "\">Scaricalo da GitHub</a>.",
                 ]),
                 ("Limiti attuali", [
-                    "È un'anteprima, provata sotto Wine ma non ancora su un vero PC Windows. Firme e codec Apple (LZRAVEN, LZMESH) non sono ancora supportati.",
+                    "È un'anteprima, provata sotto Wine ma non ancora su un vero PC Windows. Verifica le firme, anche post-quantum e composite, ma non firma: si firma con Xipper su Mac. I codec Apple (LZRAVEN, LZMESH) non sono ancora supportati.",
                 ]),
             ],
             faq=[
                 ("7-Zip o WinRAR aprono i file .xiz?", "No, XIZ è il formato di Xipper. Usa Xipper XIZ per Windows, o lo strumento a riga di comando <code>xiz</code> basato su libxiz."),
-                ("Serve un Mac per creare archivi XIZ?", "No, anche l'app per Windows li crea, per ora senza firme."),
+                ("Serve un Mac per creare archivi XIZ?", "No, anche l'app per Windows li crea, anche per destinatari di livello alto e nel Secure Enclave; si firma con Xipper su Mac."),
             ],
         ),
     },
@@ -674,10 +680,11 @@ PAGES = {
             title="Xipper Forensic (beta): forensic imaging on Mac",
             description="Xipper Forensic, in beta: acquire disks, folders and images on a Mac with Apple silicon into signed forensic XIZ archives, with chain of custody and E01 export.",
             h1="Xipper Forensic",
-            beta="Beta. Xipper Forensic is new and has been validated only on the test cases described in its validation document. Use it alongside your established tools, read VALIDAZIONE.md before a real case and report any problem on GitHub.",
+            beta="Beta. Xipper Forensic is new and has been validated only on the test cases described in its validation document. Use it alongside your established tools, read the validation document before a real case and report any problem on GitHub.",
             lead="Acquire, verify and keep digital evidence on a Mac with Apple silicon. Each acquisition becomes a forensic XIZ archive that carries the hash of every block, the source hash, the case and evidence records, the map of unreadable sectors and the chain of custody, all signed. A separate app of the Xipper family, free and MIT-licensed.",
             download=REPO + "/releases/tag/forensic-v1.0.0",
             download_label="Download the beta",
+            cta_text="Xipper Forensic is free, open source and native for Apple Silicon.",
             sections=[
                 ("Acquisition in six steps", [("ul", [
                     "<strong>Evidence item:</strong> number, description, model, serial number, seals found.",
@@ -688,7 +695,7 @@ PAGES = {
                     "<strong>Outcome:</strong> complete, complete with warnings (listed and signed) or failed, with signed JSON and PDF reports.",
                 ])]),
                 ("Signed chain of custody", [
-                    "The examiner signs with a Xipper key from the Keychain or with a certificate from the Keychain or a smart card (ECDSA P-256 or RSA). Optional RFC 3161 time-stamps, with their qualified status checked against the EU trusted list. Every hand-over adds a signed custody segment without touching the content.",
+                    "The examiner signs with a post-quantum Xipper key (hybrid Ed25519 + ML-DSA-65, high level Ed25519 + ML-DSA-87, or kept in the Mac's Secure Enclave) or with a certificate from the Keychain or a smart card (ECDSA P-256 or RSA), alone or together with a Xipper key as one composite signature. From 1.1 the case log, the reports and the receipts are signed with the whole key too, like the archive. Optional RFC 3161 time-stamps, with their qualified status checked against the EU trusted list. Every hand-over adds a signed custody segment without touching the content.",
                 ]),
                 ("Delivery and export", [
                     "<strong>Deliver a Copy</strong> prepares a copy for a recipient's key or a password, the raw image, an E01, or single files with their proof of belonging to the signed archive, plus a signed receipt. Images export as raw or E01 (checked with libewf and The Sleuth Kit).",
@@ -701,7 +708,7 @@ PAGES = {
                 ]),
             ],
             faq=[
-                ("Why beta?", "It's a new tool: version 1.0 passed 13 of 13 validation test cases, but it hasn't been used on enough real cases yet. The validation document lists what was tested and what wasn't."),
+                ("Why beta?", "It's a new tool: version 1.0 passed 13 of 13 validation test cases, but it hasn't been used on enough real cases yet. The <a href=\"" + REPO + "/blob/main/docs/forensic/VALIDAZIONE.md" + "\">validation document</a> (in Italian) lists what was tested and what wasn't."),
                 ("Is it the same app as Xipper?", "No. Xipper Forensic is a separate app with its own version; Xipper itself has no forensic functions, but it opens, verifies and extracts forensic XIZ archives and shows their case records read-only."),
                 ("Does it prevent tampering?", "It makes tampering evident, it doesn't prevent it. Write the archive's SHA-256 and the number of hand-overs into your written record."),
                 ("Is it free?", "Yes, free and MIT-licensed, like Xipper."),
@@ -713,10 +720,11 @@ PAGES = {
             title="Xipper Forensic (beta): acquisizione forense su Mac",
             description="Xipper Forensic, in beta: acquisisci dischi, cartelle e immagini su Mac con Apple silicon in archivi XIZ forensi firmati, con catena di custodia ed export E01.",
             h1="Xipper Forensic",
-            beta="Beta. Xipper Forensic è nuovo ed è stato validato solo sui casi di prova descritti nel documento di validazione. Usalo affiancato agli strumenti che già usi, leggi VALIDAZIONE.md prima di un incarico reale e segnala ogni problema su GitHub.",
+            beta="Beta. Xipper Forensic è nuovo ed è stato validato solo sui casi di prova descritti nel documento di validazione. Usalo affiancato agli strumenti che già usi, leggi il documento di validazione prima di un incarico reale e segnala ogni problema su GitHub.",
             lead="Acquisisci, verifica e custodisci evidenze digitali su un Mac con Apple silicon. Ogni acquisizione diventa un archivio XIZ forense che contiene l'hash di ogni blocco, l'hash della sorgente, i dati del caso e del reperto, la mappa dei settori illeggibili e la catena di custodia, tutto firmato. Un'app separata della famiglia Xipper, gratuita e con licenza MIT.",
             download=REPO + "/releases/tag/forensic-v1.0.0",
             download_label="Scarica la beta",
+            cta_text="Xipper Forensic è gratuito, open source e nativo per Apple Silicon.",
             sections=[
                 ("L'acquisizione in sei passi", [("ul", [
                     "<strong>Reperto:</strong> numero, descrizione, modello, numero di serie, sigilli trovati.",
@@ -727,7 +735,7 @@ PAGES = {
                     "<strong>Esito:</strong> completa, completa con avvisi (elencati e firmati) o fallita, con report JSON e PDF firmati.",
                 ])]),
                 ("Catena di custodia firmata", [
-                    "L'operatore firma con una chiave Xipper nel Portachiavi o con un certificato del Portachiavi o di una smart card (ECDSA P-256 o RSA). Marche temporali RFC 3161 opzionali, con lo stato qualificato verificato sull'elenco di fiducia UE (per l'Italia, AgID). Ogni passaggio di mano aggiunge un segmento di custodia firmato senza toccare il contenuto.",
+                    "L'operatore firma con una chiave Xipper post-quantum (ibrida Ed25519 + ML-DSA-65, di livello alto Ed25519 + ML-DSA-87, oppure custodita nel Secure Enclave del Mac) o con un certificato del Portachiavi o di una smart card (ECDSA P-256 o RSA), da solo o insieme a una chiave Xipper in un'unica firma composita. Dalla 1.1 anche registro del caso, report e ricevute sono firmati con la chiave intera, come l'archivio. Marche temporali RFC 3161 opzionali, con lo stato qualificato verificato sull'elenco di fiducia UE (per l'Italia, AgID). Ogni passaggio di mano aggiunge un segmento di custodia firmato senza toccare il contenuto.",
                 ]),
                 ("Consegna ed esportazione", [
                     "<strong>Consegna una copia</strong> prepara una copia per la chiave di un destinatario o con una password, l'immagine raw, un E01 o singoli file con la prova di appartenenza all'archivio firmato, più una ricevuta firmata. Le immagini si esportano raw o E01 (verificati con libewf e The Sleuth Kit).",
@@ -740,7 +748,7 @@ PAGES = {
                 ]),
             ],
             faq=[
-                ("Perché beta?", "È uno strumento nuovo: la versione 1.0 ha superato 13 casi di prova su 13 della validazione, ma non è ancora stata usata su abbastanza casi reali. Il documento di validazione elenca cosa è stato provato e cosa no."),
+                ("Perché beta?", "È uno strumento nuovo: la versione 1.0 ha superato 13 casi di prova su 13 della validazione, ma non è ancora stata usata su abbastanza casi reali. Il <a href=\"" + REPO + "/blob/main/docs/forensic/VALIDAZIONE.md" + "\">documento di validazione</a> elenca cosa è stato provato e cosa no."),
                 ("È la stessa app di Xipper?", "No. Xipper Forensic è un'app separata con la sua versione; Xipper non ha funzioni forensi, ma apre, verifica ed estrae gli archivi XIZ forensi e ne mostra i dati del caso in sola lettura."),
                 ("Impedisce le manomissioni?", "Le rende evidenti, non le impedisce. Scrivi nel verbale lo SHA-256 dell'archivio e il numero di passaggi di mano."),
                 ("È gratuito?", "Sì, gratuito e con licenza MIT, come Xipper."),
@@ -868,7 +876,7 @@ def head_common(lang, title, description, canonical, alternates, og_type="websit
         f'<meta property="og:image" content="{OG_IMAGE}">',
         '<meta property="og:image:width" content="1400">',
         '<meta property="og:image:height" content="885">',
-        '<meta property="og:image:alt" content="Xipper, a native archiver for macOS">',
+        f'<meta property="og:image:alt" content="{"Xipper, a native archiver for macOS" if lang == "en" else "Xipper, archiviatore nativo per macOS"}">',
         '<meta name="twitter:card" content="summary_large_image">',
         f'<meta name="twitter:title" content="{esc(title)}">',
         f'<meta name="twitter:description" content="{esc(description)}">',
@@ -926,8 +934,9 @@ def guides_list(lang, keys):
     return '<ul class="guides-list">\n' + "\n".join(out) + "\n</ul>"
 
 
-def header(lang):
+def header(lang, dl=None):
     u = UI[lang]
+    dl = dl or DOWNLOAD
     other = "it" if lang == "en" else "en"
     return f"""<header class="top">
   <div class="wrap">
@@ -936,7 +945,7 @@ def header(lang):
       <a class="opt" href="{url(lang)}#guides">{u["guides"]}</a>
       <a class="opt" href="{url(other)}" hreflang="{other}" lang="{other}">{u["other"]}</a>
       <a class="opt" href="{REPO}">GitHub</a>
-      <a class="btn small primary" data-glass="button" data-material="tinted" data-size="md" data-class="bg-blue-600 text-white" href="{DOWNLOAD}">{u["download"].split(" ")[0]}</a>
+      <a class="btn small primary" data-glass="button" data-material="tinted" data-size="md" data-class="bg-blue-600 text-white" href="{dl}">{u["download"].split(" ")[0]}</a>
     </nav>
   </div>
 </header>"""
@@ -1002,7 +1011,7 @@ def guide_page(key, lang):
 </head>
 <body>
 <!-- Generated by scripts/make-site.py: edit the script, not this file. -->
-{header(lang)}
+{header(lang, dl)}
 <main>
   <div class="hero guide-hero"><div class="aurora soft"></div></div>
   <div class="wrap guide">
@@ -1018,7 +1027,7 @@ def guide_page(key, lang):
 {render_sections(p["sections"])}
 {faq_html(lang, p["faq"])}
     </article>
-    <div class="ctabox"><p>{u["cta_text"]} macOS 26+, M1 {"or later" if lang == "en" else "o successivi"}.</p><a class="btn primary" data-glass="button" data-material="tinted" data-class="bg-blue-600 text-white" href="{dl}">{dl_label}</a></div>
+    <div class="ctabox"><p>{p["cta_full"] if p.get("cta_full") else p.get("cta_text", u["cta_text"]) + " macOS 26+, M1 " + ("or later" if lang == "en" else "o successivi") + "."}</p><a class="btn primary" data-glass="button" data-material="tinted" data-class="bg-blue-600 text-white" href="{dl}">{dl_label}</a></div>
     <h2>{u["related"]}</h2>
 {guides_list(lang, related)}
   </div>
@@ -1043,7 +1052,12 @@ IT_HOME = dict(
         ("Cifratura forte", "AES-256 per ZIP e 7z (con nomi cifrati), AEA per Apple Archive, Argon2id con AES-256-GCM per XIZ. Password nel Portachiavi con Touch ID."),
         ("ZIP che funzionano su Windows", "Niente <code>.DS_Store</code> né <code>__MACOSX</code>, nomi NFC e, su richiesta, nessun nome che Windows non sa estrarre."),
         ("Integrato in macOS", "Estensione del Finder, Azioni rapide, anteprime Quick Look e miniature, Comandi Rapidi, avanzamento nel Dock e icona nella barra dei menu."),
-        ("XIZ per i dati riservati", "Il formato aperto di Xipper: accesso per cartella, sblocco k su n, cronologia firmata, prova di un file e cancellazione definitiva, con chiavi e firme post-quantum (dalla 3.7 al livello NIST 5). Si apre anche su Windows."),
+        ("Cambia formato in sicurezza", "Converti da ZIP a 7z e viceversa copiando i byte compressi così come sono. Xipper mostra prima il piano e verifica il nuovo archivio prima che prenda il nome."),
+        ("XIZ per i dati riservati", "Il <a href=\"" + url("it", PAGES["encrypted-archive-per-folder-access"]["it"]["slug"]) + "\">formato aperto di Xipper</a>: accesso per cartella, sblocco k su n, cronologia firmata, prova di un file e cancellazione definitiva."),
+        ("Post-quantum", "Ogni archivio mostra il suo stato post-quantum (completo, parziale o classico) e <em>Solo post-quantum</em> rifiuta le chiavi classiche. Le nuove identità sono X-Wing; il livello alto arriva al livello NIST 5, con chiavi ML-KEM-1024 + X25519 e firme Ed25519 + ML-DSA-87."),
+        ("Chiavi che non si copiano", "Un'identità può stare nel Secure Enclave del Mac (ML-KEM-1024 + P-256): chiunque ti manda archivi, solo quel Mac li apre. Anche le firme possono nascere lì, o con un certificato o una smart card insieme a ML-DSA."),
+        ("Anche su Windows", "<a href=\"" + WINDOWS + "\">Xipper XIZ per Windows</a>, gratuito, apre, crea e verifica archivi XIZ su Windows 10 e 11; si firma solo sul Mac. Oppure <code>xiz</code>, la libreria C libxiz, su Linux, Windows e macOS."),
+        ("Xipper Forensic", "Un'app separata della famiglia, in beta: acquisisce dischi, cartelle e immagini in archivi XIZ forensi con catena di custodia, firme post-quantum su archivio, registro del caso e report, ed export E01. <a href=\"" + url("it", PAGES["xipper-forensic"]["it"]["slug"]) + "\">Scopri di più</a>."),
     ],
 )
 

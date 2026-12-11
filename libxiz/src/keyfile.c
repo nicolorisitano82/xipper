@@ -237,10 +237,15 @@ int xiz_parse_public_key(const char *text, size_t len, uint8_t *out, size_t cap,
     if (len > 6 && !memcmp(text, "xizpk1", 6)) {
         n = b64_decode(text + 6, text + len, out, cap);
         kind = n == 32 && 6 + b64_encode(out, 32, NULL, 0) == len ? XIZ_SECRET_X25519 : 0;
-    } else if (len > 7 && !memcmp(text, "xizkem1", 7)) {  /* kem ‖ key (§26.1): kem 2, 1601 bytes */
+    } else if (len > 7 && !memcmp(text, "xizkem1", 7)) {  /* kem ‖ key (§26.1): kem 2, 1601 bytes; kem 3, 1634 */
         if (cap < XIZ_KEM2_PUBLIC) return XIZ_E_ARG;
-        n = b64_decode(text + 7, text + len, out, cap);
-        kind = n == XIZ_KEM2_PUBLIC && out[0] == 2 && b64_canonical(text + 7, text + len, out, n) ? XIZ_SECRET_KEM2 : 0;
+        uint8_t *tmp = malloc(XIZ_KEM_PUBLIC_MAX + 3);
+        if (!tmp) return XIZ_E_NOMEM;
+        n = b64_decode(text + 7, text + len, tmp, XIZ_KEM_PUBLIC_MAX + 3);
+        if (n > cap) { free(tmp); return XIZ_E_ARG; }  /* a kem 3 key needs cap 1634 */
+        kind = n && kem_public_valid(tmp, n) && b64_canonical(text + 7, text + len, tmp, n) ? XIZ_SECRET_KEM2 : 0;
+        memcpy(out, tmp, n);
+        free(tmp);
     } else if (len > 6 && !memcmp(text, "xizpq1", 6)) {
         n = b64_decode(text + 6, text + len, out, cap);
         kind = n == 1216 && 6 + b64_encode(out, 1216, NULL, 0) == len ? XIZ_SECRET_XWING : 0;

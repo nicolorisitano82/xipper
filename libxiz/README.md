@@ -39,7 +39,7 @@ Dove spec e riferimento Swift non coincidono, o la spec è ambigua, è annotato 
 | 1.12: firme ibride Ed25519 + ML-DSA-65 (§22) | verifica completa |
 | 1.13: firme Secure Enclave, P-256 + ML-DSA-65 (§23) | verifica completa (algoritmo 5) |
 | 1.14: commitment delle chiavi (stanza 9), password con secondo fattore (stanza 8) (§24) | lettura completa: ogni chiave aperta è confrontata col commitment, un archivio ≥ 1.14 senza commitment è rifiutato; `--factor` con `XIZ-FACTOR-1-…`. Password NFC: vedi Limiti noti |
-| 1.15: destinatari e custodi KEM (stanze 10 e 11, kem 2 = ML-KEM-1024 + X25519), firme composite (algoritmo 6) (§26) | lettura e scrittura KEM: `--identity` con `XIZ-SECRET-KEY-KEM-1-…`, `XIZ_RECIPIENT_KEM` (con `public_key_length`, che il writer controlla per ogni tipo di chiave), `xiz_generate_identity(2, …)`; kem sconosciuto saltato e indicato, `ct_length` sbagliato rifiuta la stanza. Firme composite: verifica di Ed25519, ECDSA/RSA + X.509, P-256, ML-DSA-65, ML-DSA-87; componenti sconosciuti riportati (`unknown_components`) |
+| 1.15: destinatari e custodi KEM (stanze 10 e 11, kem 2 = ML-KEM-1024 + X25519, kem 3 = ML-KEM-1024 + P-256 nel Secure Enclave di un Mac), firme composite (algoritmo 6) (§26) | lettura e scrittura KEM: `--identity` con `XIZ-SECRET-KEY-KEM-1-…`, `XIZ_RECIPIENT_KEM` (con `public_key_length`, che il writer controlla per ogni tipo di chiave), `xiz_generate_identity(2, …)`; scrittura verso chiavi kem 3 (1634 byte; ECDH P-256 con BearSSL), che solo quel Mac apre; `xiz create --to CHIAVE` (testo o file chiave) per destinatari a chiave pubblica; kem sconosciuto saltato e indicato, `ct_length` sbagliato rifiuta la stanza. Firme composite: verifica di Ed25519, ECDSA/RSA + X.509, P-256, ML-DSA-65, ML-DSA-87; componenti sconosciuti riportati (`unknown_components`) |
 | 1.10: profilo forense (§20): directory v3, blocchi forensi, segmenti di custodia, immagini | lettura e verifica (`xiz forensic`): hash firmati di ogni frame, Merkle, custodia, immagine contro lo SHA-256 della sorgente, acquisizioni logiche contro l'inventario firmato; MD5 e SHA-1 non verificati |
 
 ## Build
@@ -97,8 +97,10 @@ xiz extract [-d DIR] [--overwrite] [--allow-external-symlinks] [--no-symlinks]
             <archive> [entry...]
 xiz cat     <archive> <entry>
 xiz history <archive>                    firme dei segmenti (non servono chiavi)
+xiz forensic [--records] <archive>       profilo forense (XIZ 1.10): segmenti, hash dei frame, custodia
 xiz verify-proof <proof.json> <file>
-xiz create  [-l LEVEL] [--frame-size MiB] [--threads N] [--overwrite] <archive> <file|folder>...
+xiz create  [-l LEVEL] [--frame-size MiB] [--threads N] [--overwrite] [--to KEY]... <archive> <file|folder>...
+                                         --to: chiave pubblica di un destinatario (xizpk1…, xizpq1…, xizkem1…, age1…)
 xiz append  <archive> [--add FILE[:PATH]]... [--delete PATH]... [--mkdir PATH]...
 xiz scrub   [--repair] <archive>         ogni byte contro il recovery record; --repair ripara in place
 xiz recovery add [--redundancy N] | remove | info <archive>
@@ -129,6 +131,7 @@ xiz_open_options o = {0};
 o.password = "…";                       /* facoltativa */
 o.identities = x25519;  o.identity_count = 1;        /* chiavi X25519 da 32 byte, facoltative */
 o.pq_identities = seeds; o.pq_identity_count = 1;  /* seed X-Wing da 32 byte (§17), facoltativi */
+o.kem_identities = kems; o.kem_identity_count = 1;  /* seed kem 2 da 32 byte (§26.1), facoltativi */
 o.factors = factors; o.factor_count = 1;  /* fattori da 32 byte (§24.3); manca → XIZ_E_FACTOR_REQUIRED */
 xiz_archive *a;
 xiz_error err;
@@ -157,8 +160,8 @@ Funzioni principali:
   `written` (il nome reale su disco, dopo `xiz_windows_name` o una rinomina: serve per esempio a
   copiare il Mark of the Web), `conflict` (destinazione esistente: `XIZ_CONFLICT_SKIP`,
   `_OVERWRITE`, `_RENAME` → «nome (2).ext», `_CANCEL`);
-- file di chiave: `xiz_parse_secret` (identità X25519 e X-Wing di Xipper o di age, fattori
-  `XIZ-FACTOR-1-…`), lo stesso codice della CLI;
+- file di chiave: `xiz_parse_secret` (identità X25519 e X-Wing di Xipper o di age, kem 2
+  `XIZ-SECRET-KEY-KEM-1-…`, fattori `XIZ-FACTOR-1-…`), lo stesso codice della CLI;
 - 1.3: `xiz_group_count`/`xiz_get_group`/`xiz_group_prefix`, `xiz_stanza_count`/`xiz_get_stanza`,
   `xiz_signature_count`/`xiz_get_signature`, `xiz_check_tree`, `xiz_check_inclusion`,
   `xiz_verify_proof`; `XIZ_OPEN_NO_KEYS` apre un archivio 1.3 cifrato senza credenziali, per
@@ -225,8 +228,8 @@ Né CryptoKit né CommonCrypto: tutto è portabile e compilato dai sorgenti.
 | Shamir GF(2⁸) | proprio, senza tabelle indicizzate dal segreto | MIT |
 
 BearSSL è stata scelta perché le sue versioni "ct" sono a tempo costante senza istruzioni
-specifiche della CPU e il sottoinsieme necessario è piccolo (16 file, 43 con le firme a certificato
-del §13.5, aggiunte l'11/11/2026 dallo stesso archivio); Monocypher perché è un solo
+specifiche della CPU e il sottoinsieme necessario è piccolo (16 file all'inizio, oggi 44 con le firme a certificato
+del §13.5, aggiunte l'11/11/2026, e l'ECDH P-256 del kem 3, tutti dallo stesso archivio); Monocypher perché è un solo
 file per X25519/Ed25519, verificato e senza dipendenze. Archivi scaricati da bearssl.org e
 monocypher.org il 02/11/2026; SHA-256 degli archivi:
 
@@ -283,14 +286,14 @@ libxiz/build-fuzz/fuzz_open -dict=libxiz/fuzz/xiz.dict -max_len=150000 CORPUS_DI
 
 Le fixture (`tests/fixtures`, ~550 KB, contenuto sintetico) si rigenerano con
 `tests/make_fixtures.sh` (serve la CLI Swift: `swift build -c release --product xipper`). Le chiavi
-`identity.key`, `identity-pq.key`, `custodian-pq.key`, `identity-kem2.key`, `custodian-kem2.key`, `signing.key`, `signing-composite.key` e `factor.xizfactor` lì dentro sono chiavi di prova, generate per le fixture.
+`identity.key`, `identity-pq.key`, `custodian-pq.key`, `identity-kem2.key`, `custodian-kem2.key`, `signing.key`, `signing-composite.key` e `factor.xizfactor` lì dentro sono chiavi di prova, generate per le fixture; `kem3.pub` è la sola chiave pubblica di una chiave kem 3 (ML-KEM-1024 + P-256) di cui il segreto non è stato tenuto.
 Le sole fixture 1.14 (`password-114.xiz`, `factor.xiz`, `factor.xizfactor`) corrispondono alla
 funzione `make_114_fixtures` dello script, le 1.15 (`kem2.xiz` e le sue chiavi) a `make_115_fixtures`.
 
 ## Limiti noti
 
 - Niente verifica CMS delle marche temporali RFC 3161 (presenza riportata).
-- Il writer non firma, non scrive slot cancellabili, dizionari o LZMA2; l'append su archivi 1.3 firmati, cancellabili o forensi, o senza le chiavi di tutti i gruppi, è rifiutato (un segmento aggiunto da libxiz non sarebbe firmato).
+- Il writer non firma, per scelta (decisione dell'11/12/2026: libxiz e l'app Windows verificano soltanto; si firma con Xipper su Mac), non scrive slot cancellabili, dizionari o LZMA2; l'append su archivi 1.3 firmati, cancellabili o forensi, o senza le chiavi di tutti i gruppi, è rifiutato (un segmento aggiunto da libxiz non sarebbe firmato).
 - Il writer deduplica per file intero (SHA-256), non per chunk a contenuto variabile.
 - La decompressione è a thread singolo (un archivio per thread); niente prefetch parallelo dei frame.
 - In scrittura gli hash di ogni file (SHA-256, e HMAC se cifrato) restano su un thread: con i livelli bassi sono loro il limite, non la compressione.
@@ -299,7 +302,7 @@ funzione `make_114_fixtures` dello script, le 1.15 (`kem2.xiz` e le sue chiavi) 
   code page ANSI; link simbolici solo con privilegio o Developer
   Mode; i permessi POSIX diventano al più l'attributo sola lettura.
 - Password e Unicode: libxiz usa i byte della password così come arrivano, senza normalizzazione
-  (nessuna libreria Unicode). Xipper 1.14 scrive le password in NFC (§24.2) e da lettore prova anche
+  (nessuna libreria Unicode). XIZ 1.14 (Xipper 3.5) scrive le password in NFC (§24.2) e da lettore prova anche
   la forma NFC; libxiz no: la password va data in NFC, che è la norma delle tastiere macOS e Linux.
   Una password con caratteri composti diversamente (per esempio copiata da un nome di file NFD)
   risulta sbagliata.

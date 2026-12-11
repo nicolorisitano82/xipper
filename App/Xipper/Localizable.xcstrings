@@ -321,6 +321,46 @@
         }
       }
     },
+    "%@ (questo Mac)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (dieser Mac)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (this Mac)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (este Mac)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (ce Mac)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@（この Mac）"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@（此 Mac）"
+          }
+        }
+      }
+    },
     "%@ (versione %lld)" : {
       "localizations" : {
         "de" : {
@@ -879,6 +919,12 @@
     },
     "%@ · %lld firme" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$lld Signaturen"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
@@ -901,6 +947,18 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ · %2$lld firme"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · 署名 %2$lld 件"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$lld 个签名"
           }
         }
       }
@@ -9018,6 +9076,12 @@
     },
     "Chi conserva una copia oggi potrà aprire con un computer quantistico quello che apre %@, che usa chiavi X25519. Per proteggerlo, cifra di nuovo l'archivio con chiavi X-Wing." : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wer heute eine Kopie aufbewahrt, kann mit einem Quantencomputer öffnen, was %@ öffnet: es nutzt X25519-Schlüssel. Zum Schutz das Archiv erneut mit X-Wing-Schlüsseln verschlüsseln."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9034,6 +9098,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Qui garde une copie aujourd’hui pourra ouvrir avec un ordinateur quantique ce qu’ouvre %@, qui utilise des clés X25519. Pour le protéger, chiffrez à nouveau l’archive avec des clés X-Wing."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今コピーを保管している人は、量子コンピュータで %@ が開くものを開けるようになります（X25519 鍵を使用）。保護するには X-Wing 鍵でアーカイブを暗号化し直してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天保存副本的人将来可以用量子计算机打开 %@ 所能打开的内容（它使用 X25519 密钥）。要保护它，请用 X-Wing 密钥重新加密归档。"
           }
         }
       }
@@ -9401,6 +9477,12 @@
     },
     "Chiave classica: un computer quantistico potrebbe aprire quello che apre" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klassischer Schlüssel: ein Quantencomputer könnte öffnen, was er öffnet"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9417,6 +9499,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clé classique : un ordinateur quantique pourrait ouvrir ce qu’elle ouvre"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "従来型の鍵: 量子コンピュータがこの鍵で開くものを開ける可能性があります"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "传统密钥: 量子计算机可能打开它所能打开的内容"
           }
         }
       }
@@ -17859,6 +17953,12 @@
     },
     "Firma classica: un computer quantistico potrebbe falsificarla" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klassische Signatur: ein Quantencomputer könnte sie fälschen"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17875,6 +17975,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Signature classique : un ordinateur quantique pourrait la falsifier"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "従来型の署名: 量子コンピュータが偽造できる可能性があります"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "传统签名: 量子计算机可能伪造它"
           }
         }
       }
@@ -18561,6 +18673,12 @@
     },
     "Firmata solo con la metà Ed25519 di una chiave ibrida, senza la parte post-quantum: non è una firma post-quantum di quella chiave." : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur mit der Ed25519-Hälfte eines Hybridschlüssels signiert, ohne den Post-Quanten-Teil: keine Post-Quanten-Signatur dieses Schlüssels."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
@@ -18577,6 +18695,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Signée uniquement avec la moitié Ed25519 d’une clé hybride, sans la partie post-quantique : ce n’est pas une signature post-quantique de cette clé."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハイブリッド鍵の Ed25519 部分だけで署名され、耐量子部分がありません。その鍵の耐量子署名ではありません。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅由混合密钥的 Ed25519 部分签名，缺少抗量子部分：不是该密钥的抗量子签名。"
           }
         }
       }
@@ -19783,6 +19913,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "菜单栏图标"
+          }
+        }
+      }
+    },
+    "Identità nel Secure Enclave" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Identität in der Secure Enclave"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Identity in the Secure Enclave"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Identidad en el Secure Enclave"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Identité dans la Secure Enclave"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Secure Enclave 内の ID"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安全隔区中的身份"
           }
         }
       }
@@ -22335,6 +22505,46 @@
         }
       }
     },
+    "L'identità nasce nel Secure Enclave di questo Mac e non ne esce mai: nessuno può copiarla, nemmeno tu. Chiunque può mandarti archivi con la sua chiave pubblica, ma solo questo Mac li apre: se il Mac si rompe, viene inizializzato o sostituito, quegli archivi non si aprono più con lei. Dai sempre anche un'altra chiave o una password per gli archivi importanti. ML-KEM-1024 + P-256 (post-quantum, livello alto); chi ti manda l'archivio deve avere Xipper 3.7 o successivo." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Identität entsteht in der Secure Enclave dieses Macs und verlässt sie nie: Niemand kann sie kopieren, auch du nicht. Jeder kann dir mit ihrem öffentlichen Schlüssel Archive schicken, aber nur dieser Mac öffnet sie: Geht der Mac kaputt, wird er gelöscht oder ersetzt, öffnen sich diese Archive mit ihr nicht mehr. Gib für wichtige Archive immer auch einen anderen Schlüssel oder ein Passwort an. ML-KEM-1024 + P-256 (Post-Quanten, hohe Stufe); wer dir das Archiv schickt, braucht Xipper 3.7 oder neuer."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The identity is made in this Mac’s Secure Enclave and never leaves it: nobody can copy it, not even you. Anyone can send you archives with its public key, but only this Mac opens them: if the Mac breaks, is erased or replaced, those archives no longer open with it. For important archives always give another key or a password too. ML-KEM-1024 + P-256 (post-quantum, high level); whoever sends you the archive needs Xipper 3.7 or later."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La identidad nace en el Secure Enclave de este Mac y nunca sale de él: nadie puede copiarla, ni siquiera tú. Cualquiera puede enviarte archivos con su clave pública, pero solo este Mac los abre: si el Mac se rompe, se borra o se sustituye, esos archivos ya no se abren con ella. Para los archivos importantes da siempre también otra clave o una contraseña. ML-KEM-1024 + P-256 (poscuántica, nivel alto); quien te envíe el archivo necesita Xipper 3.7 o posterior."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'identité naît dans la Secure Enclave de ce Mac et n'en sort jamais : personne ne peut la copier, pas même vous. Tout le monde peut vous envoyer des archives avec sa clé publique, mais seul ce Mac les ouvre : si le Mac tombe en panne, est réinitialisé ou remplacé, ces archives ne s'ouvrent plus avec elle. Pour les archives importantes, donnez toujours aussi une autre clé ou un mot de passe. ML-KEM-1024 + P-256 (post-quantique, niveau élevé) ; l'expéditeur doit avoir Xipper 3.7 ou ultérieur."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この ID はこの Mac の Secure Enclave 内で作成され、外に出ることはありません。あなたを含め誰もコピーできません。公開鍵を使えば誰でもアーカイブを送れますが、開けるのはこの Mac だけです。Mac が故障したり、消去・交換されたりすると、それらのアーカイブはこの ID では開けなくなります。重要なアーカイブには必ず別の鍵かパスワードも指定してください。ML-KEM-1024 + P-256（耐量子、高レベル）。送信者には Xipper 3.7 以降が必要です。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "该身份在此 Mac 的安全隔区中生成，永不离开：任何人都无法拷贝，包括你自己。任何人都可以用它的公钥给你发送归档，但只有这台 Mac 能打开：如果 Mac 损坏、被抹掉或更换，这些归档将无法再用它打开。重要的归档请务必同时提供另一个密钥或密码。ML-KEM-1024 + P-256（抗量子，高级别）；发送者需要 Xipper 3.7 或更高版本。"
+          }
+        }
+      }
+    },
     "L'immagine scaricata non corrisponde all'impronta SHA-256 del rilascio." : {
       "localizations" : {
         "de" : {
@@ -23947,6 +24157,12 @@
     },
     "ML-KEM-1024" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ML-KEM-1024"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
@@ -23960,6 +24176,18 @@
           }
         },
         "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ML-KEM-1024"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ML-KEM-1024"
+          }
+        },
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "ML-KEM-1024"
@@ -25499,6 +25727,46 @@
         }
       }
     },
+    "Nel Secure Enclave, livello alto (non copiabile, Xipper 3.7)…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In der Secure Enclave, hohe Stufe (nicht kopierbar, Xipper 3.7)…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the Secure Enclave, High Level (Cannot Be Copied, Xipper 3.7)…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En el Secure Enclave, nivel alto (no copiable, Xipper 3.7)…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans la Secure Enclave, niveau élevé (non copiable, Xipper 3.7)…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Secure Enclave 内、高レベル（コピー不可、Xipper 3.7）…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在安全隔区中，高级别（无法拷贝，Xipper 3.7）…"
+          }
+        }
+      }
+    },
     "Nell'archivio" : {
       "localizations" : {
         "de" : {
@@ -26661,6 +26929,12 @@
     },
     "Non post-quantum: %@ usa chiavi X25519. Chi conserva una copia dell'archivio potrà aprire con un computer quantistico quello che queste chiavi aprono. Meglio chiavi X-Wing (xizpq1…)." : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht Post-Quanten: %@ nutzt X25519-Schlüssel. Wer eine Kopie des Archivs aufbewahrt, kann mit einem Quantencomputer öffnen, was diese Schlüssel öffnen. Besser X-Wing-Schlüssel (xizpq1…)."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
@@ -26677,6 +26951,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Non post-quantique : %@ utilise des clés X25519. Qui garde une copie de l’archive pourra ouvrir avec un ordinateur quantique ce que ces clés ouvrent. Préférez des clés X-Wing (xizpq1…)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "耐量子ではありません: %@ は X25519 鍵を使用しています。アーカイブのコピーを保管している人は、量子コンピュータでこれらの鍵が開くものを開けるようになります。X-Wing 鍵（xizpq1…）を推奨します。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "非抗量子: %@ 使用 X25519 密钥。保存归档副本的人将来可以用量子计算机打开这些密钥所能打开的内容。建议使用 X-Wing 密钥（xizpq1…）。"
           }
         }
       }
@@ -27603,6 +27889,12 @@
     },
     "Ogni accesso è una password, un file chiave o una chiave X-Wing: resiste a un computer quantistico" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeder Zugang ist ein Passwort, eine Schlüsseldatei oder ein X-Wing-Schlüssel: hält einem Quantencomputer stand"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
@@ -27619,6 +27911,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chaque accès est un mot de passe, un fichier de clé ou une clé X-Wing : résiste à un ordinateur quantique"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべての経路がパスワード、鍵ファイル、X-Wing 鍵です: 量子コンピュータに耐えます"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每个途径都是密码、密钥文件或 X-Wing 密钥: 可抵御量子计算机"
           }
         }
       }
@@ -28305,6 +28609,12 @@
     },
     "Parziale" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teilweise"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
@@ -28321,6 +28631,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Partiel"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一部"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "部分"
           }
         }
       }
@@ -29333,6 +29655,12 @@
     },
     "Post-quantum" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Post-Quanten"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
@@ -29349,6 +29677,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Post-quantique"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "耐量子"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "抗量子"
           }
         }
       }
@@ -29395,6 +29735,12 @@
     },
     "Post-quantum, livello alto (ML-DSA-87, Xipper 3.7)" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Post-Quanten, hohe Stufe (ML-DSA-87, Xipper 3.7)"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
@@ -29412,11 +29758,29 @@
             "state" : "translated",
             "value" : "Post-quantique, niveau élevé (ML-DSA-87, Xipper 3.7)"
           }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "耐量子・高レベル（ML-DSA-87、Xipper 3.7）"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "抗量子，高级别（ML-DSA-87，Xipper 3.7）"
+          }
         }
       }
     },
     "Post-quantum, livello alto (ML-KEM-1024, Xipper 3.7)" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Post-Quanten, hohe Stufe (ML-KEM-1024, Xipper 3.7)"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
@@ -29434,11 +29798,29 @@
             "state" : "translated",
             "value" : "Post-quantique, niveau élevé (ML-KEM-1024, Xipper 3.7)"
           }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "耐量子・高レベル（ML-KEM-1024、Xipper 3.7）"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "抗量子，高级别（ML-KEM-1024，Xipper 3.7）"
+          }
         }
       }
     },
     "Post-quantum, livello alto (XIZ 1.15)" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Post-Quanten, hohe Stufe (XIZ 1.15)"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
@@ -29456,11 +29838,29 @@
             "state" : "translated",
             "value" : "Post-quantique, niveau élevé (XIZ 1.15)"
           }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "耐量子・高レベル（XIZ 1.15）"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "抗量子，高级别（XIZ 1.15）"
+          }
         }
       }
     },
     "Post-quantum, livello alto: %@" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Post-Quanten, hohe Stufe: %@"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
@@ -29477,6 +29877,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Post-quantique, niveau élevé : %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "耐量子・高レベル: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "抗量子，高级别: %@"
           }
         }
       }
@@ -31123,6 +31535,12 @@
     },
     "Rifiuta le chiavi X25519: ogni accesso deve essere una password o una chiave X-Wing, così l'archivio resiste a un computer quantistico." : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "X25519-Schlüssel ablehnen: jeder Zugang muss ein Passwort oder ein X-Wing-Schlüssel sein, damit das Archiv einem Quantencomputer standhält."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
@@ -31139,6 +31557,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Refuser les clés X25519 : chaque accès doit être un mot de passe ou une clé X-Wing, pour que l’archive résiste à un ordinateur quantique."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "X25519 鍵を拒否: すべての経路をパスワードか X-Wing 鍵にし、アーカイブを量子コンピュータに耐えるようにします。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拒绝 X25519 密钥: 每个途径都必须是密码或 X-Wing 密钥，使归档能抵御量子计算机。"
           }
         }
       }
@@ -34592,6 +35022,12 @@
     },
     "Solo post-quantum" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur Post-Quanten"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34609,11 +35045,29 @@
             "state" : "translated",
             "value" : "Post-quantique uniquement"
           }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "耐量子のみ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅抗量子"
+          }
         }
       }
     },
     "Solo post-quantum: %@ usa chiavi X25519. Usa chiavi X-Wing (xizpq1…) o una password." : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur Post-Quanten: %@ nutzt X25519-Schlüssel. Verwende X-Wing-Schlüssel (xizpq1…) oder ein Passwort."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
@@ -34630,6 +35084,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Post-quantique uniquement : %@ utilise des clés X25519. Utilisez des clés X-Wing (xizpq1…) ou un mot de passe."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "耐量子のみ: %@ は X25519 鍵を使用しています。X-Wing 鍵（xizpq1…）かパスワードを使ってください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅抗量子: %@ 使用 X25519 密钥。请使用 X-Wing 密钥（xizpq1…）或密码。"
           }
         }
       }
@@ -37628,6 +38094,12 @@
     },
     "X25519" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "X25519"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
@@ -37641,6 +38113,18 @@
           }
         },
         "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "X25519"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "X25519"
+          }
+        },
+        "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "X25519"
@@ -40201,6 +40685,12 @@
     },
     "post-quantum, livello alto" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Post-Quanten, hohe Stufe"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
@@ -40217,6 +40707,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "post-quantique, niveau élevé"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "耐量子・高レベル"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "抗量子，高级别"
           }
         }
       }

@@ -4,8 +4,8 @@ XIZ uses two kinds of keys, both kept in your login Keychain and managed in **Se
 
 | Kind | What it is for | Public part looks like |
 |---|---|---|
-| **Identity** | Receiving archives: someone encrypts an archive (or a reserved folder) for your public key, and only your identity opens it | `xizpq1…` (post-quantum) or `xizpk1…` (classic) |
-| **Signing key** | Signing your archives and changes, so others can check who made them | `xizsigpq1…` (post-quantum), `xizsigse1…` (Secure Enclave) or `xizsig1…` (classic) |
+| **Identity** | Receiving archives: someone encrypts an archive (or a reserved folder) for your public key, and only your identity opens it | `xizpq1…` (post-quantum), `xizkem1…` (post-quantum high level, or in the Secure Enclave) or `xizpk1…` (classic) |
+| **Signing key** | Signing your archives and changes, so others can check who made them | `xizsigpq1…` (post-quantum), `xizsigc1…` (high level, also in the Secure Enclave), `xizsigse1…` (Secure Enclave) or `xizsig1…` (classic) |
 
 Secret keys never leave the Keychain unless you export them. Touch ID protects their use.
 
@@ -51,7 +51,17 @@ The price: **the key is lost with the Mac**. If the Mac breaks, is erased or rep
 xipper keygen --signing --secure-enclave --keychain "This Mac"
 ```
 
+With **In the Secure Enclave, High Level** (or `--level 5`) the key signs with P-256 and ML-DSA-87 (NIST category 5, `xizsigc1…`, Xipper 3.7+).
+
 Apple Archives cannot be signed with these keys (their signature needs an Ed25519 key).
+
+### Identities in the Secure Enclave
+
+**Settings › Keys › New Identity… › In the Secure Enclave, High Level** (Xipper 3.7) makes an identity inside the Secure Enclave: ML-KEM-1024 + P-256, both secret halves kept there. Anyone can send you archives with its public key (`xizkem1…`): Xipper, `xiz create --to KEY` and the Windows app all encrypt to it. Only this Mac opens them, and nobody can copy the key. The same price applies: if the Mac breaks, is erased or replaced, archives that only this identity opens are lost. For important archives the sender should add another key or a password.
+
+```bash
+xipper keygen --secure-enclave --keychain "This Mac"
+```
 
 ## Certificates
 

@@ -92,7 +92,7 @@ public struct ForensicCase: Sendable {
         d["key"] = Self.keyText(signer)
         d["prev"] = prev
         let body = Self.json(d)
-        let sig = try signer.sign(body)
+        let sig = try Self.sign(body, signer: signer)
         let line = Array(body.dropLast()) + Array(",\"sig\":\"\(Self.base64url(Array(sig)))\"}\n".utf8)
         if !existing.isEmpty && existing.last != UInt8(ascii: "\n") { try handle.write(contentsOf: Data([UInt8(ascii: "\n")])) }
         try handle.seekToEnd()
@@ -329,32 +329,43 @@ public struct ForensicCase: Sendable {
         return Data(base64Encoded: t).map { Array($0) }
     }
 
-    /// `xizsig1…` → the 32-byte Ed25519 public key.
-    /// The signer as written next to a signature: `xizsig1…` (Ed25519) or `x509:` + the certificate (DER, base64url).
+    /// The signer as written next to a signature: the whole key as the archive's segments name it
+    /// (`xizsig1…` Ed25519, `xizsigpq1…` Ed25519 + ML-DSA-65, `xizsigc1…` a composite: Ed25519 +
+    /// ML-DSA-87, P-256 + ML-DSA-87 in the Secure Enclave, or a certificate + ML-DSA; `xizsigse1…`
+    /// P-256 + ML-DSA-65 in the Secure Enclave), or `x509:` + the certificate (DER, base64url) alone.
+    /// Since xipper-forensic 1.1 post-quantum keys sign the log and the reports whole; 1.0 signed
+    /// them with the Ed25519 half (`xizsig1…`), which this version still reads.
     public static func keyText(_ signer: XizSigner) -> String {
+        if let t = try? signer.detachedSignature([])?.keyText { return t }
         if let c = signer.certificate, let leaf = c.chain.first { return "x509:" + base64url(leaf) }
-        // A hybrid key (XIZ 1.12) signs the case log and the reports with its Ed25519 half, as
-        // xipper-forensic 1.0 reads them; the archive's segments get the hybrid signature.
         return XizSigningKey.publicText(signer.key.publicKey)
     }
 
-    /// A short, stable name for a key text: the Ed25519 key itself, or `x509:` + the certificate's SHA-256.
+    /// Signs a log line or a report with the signer's whole key (see `keyText`).
+    static func sign(_ message: [UInt8], signer: XizSigner) throws -> [UInt8] {
+        if let d = try signer.detachedSignature(message) { return d.signature }
+        return try signer.sign(message)
+    }
+
+    /// A short, stable name for a key text: an Ed25519 key itself, otherwise the prefix and the
+    /// first 128 bits of the key's SHA-256 (as `xipper history`), or `x509:` + the certificate's SHA-256.
     public static func keyID(_ text: String) -> String {
+        if let key = XizSigner.detachedKey(text) { return XizSigningKey.displayText(key) }
         guard text.hasPrefix("x509:"), let der = unbase64url(String(text.dropFirst(5))) else { return text }
         return "x509:" + hex(Array(SHA256.hash(data: der)))
     }
 
-    /// The certificate behind a key text, when it is one.
+    /// The certificate behind a key text, when it is one (alone, or the classical half of a composite).
     public static func certificate(_ text: String) -> XizCertificateInfo? {
+        if let leaf = XizSigner.detachedChain(text)?.first { return XizCertificateInfo(leaf) }
         guard text.hasPrefix("x509:"), let der = unbase64url(String(text.dropFirst(5))) else { return nil }
         return XizCertificateInfo(der)
     }
 
-    /// Checks a detached signature made by `keyText` (Ed25519, or the certificate's ECDSA P-256 / RSA key).
+    /// Checks a detached signature made by `keyText`: a Xipper key (Ed25519, hybrid, composite, Secure
+    /// Enclave) or the certificate's ECDSA P-256 / RSA key.
     public static func verifySignature(key text: String, message: [UInt8], signature: [UInt8]) -> Bool {
-        if let pub = publicKey(text), let k = try? Curve25519.Signing.PublicKey(rawRepresentation: pub) {
-            return k.isValidSignature(signature, for: message)
-        }
+        if XizSigner.detachedKey(text) != nil { return XizSigner.verifyDetached(keyText: text, message: message, signature: signature) }
         guard text.hasPrefix("x509:"), let der = unbase64url(String(text.dropFirst(5))),
               let cert = SecCertificateCreateWithData(nil, Data(der) as CFData), let key = SecCertificateCopyKey(cert),
               let attrs = SecKeyCopyAttributes(key) as? [String: Any], let type = attrs[kSecAttrKeyType as String] as? String else { return false }

@@ -1,5 +1,7 @@
 # Xipper 0.9.0 beta4: notes for testers
 
+> **Historical document** (beta 0.9, 2026). Many limits listed here no longer apply: the current notes are in [README-USER.en.md](README-USER.en.md).
+
 *[Italiano](BETA_TESTERS.md) · English*
 
 Thanks for trying Xipper! It is an archiver for Macs with Apple Silicon (M1 or later) and **macOS 26 or later**. It creates, opens, verifies and extracts archives quickly and safely. The app follows the system language (English or Italian).

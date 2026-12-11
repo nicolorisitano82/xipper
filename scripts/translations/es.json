@@ -1101,6 +1101,10 @@
   "revocato dopo la firma, il %@": "revocado después de la firma, el %@",
   "solo se il servizio lo chiede": "solo si el servicio lo pide",
   "stato sconosciuto": "estado desconocido",
-  "«%@» creata nel Secure Enclave.": "«%@» creada en el Secure Enclave."
+  "«%@» creata nel Secure Enclave.": "«%@» creada en el Secure Enclave.",
+  "Nel Secure Enclave, livello alto (non copiabile, Xipper 3.7)…": "En el Secure Enclave, nivel alto (no copiable, Xipper 3.7)…",
+  "Identità nel Secure Enclave": "Identidad en el Secure Enclave",
+  "%@ (questo Mac)": "%@ (este Mac)",
+  "L'identità nasce nel Secure Enclave di questo Mac e non ne esce mai: nessuno può copiarla, nemmeno tu. Chiunque può mandarti archivi con la sua chiave pubblica, ma solo questo Mac li apre: se il Mac si rompe, viene inizializzato o sostituito, quegli archivi non si aprono più con lei. Dai sempre anche un'altra chiave o una password per gli archivi importanti. ML-KEM-1024 + P-256 (post-quantum, livello alto); chi ti manda l'archivio deve avere Xipper 3.7 o successivo.": "La identidad nace en el Secure Enclave de este Mac y nunca sale de él: nadie puede copiarla, ni siquiera tú. Cualquiera puede enviarte archivos con su clave pública, pero solo este Mac los abre: si el Mac se rompe, se borra o se sustituye, esos archivos ya no se abren con ella. Para los archivos importantes da siempre también otra clave o una contraseña. ML-KEM-1024 + P-256 (poscuántica, nivel alto); quien te envíe el archivo necesita Xipper 3.7 o posterior."
  }
 }

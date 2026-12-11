@@ -4,7 +4,7 @@ import Foundation
 import XipperKit
 
 let xizUsage = """
-  keygen  [--signing] [--pq [--level 5] | --secure-enclave] -o FILE | --keychain NAME
+  keygen  [--signing] [--pq [--level 5] | --secure-enclave [--level 5]] -o FILE | --keychain NAME
                                   new XIZ identity (X25519, to receive archives; --pq: X-Wing,
                                   ML-KEM-768 + X25519, post-quantum, XIZ 1.7) or signing key
                                   (--signing: Ed25519; with --pq hybrid Ed25519 + ML-DSA-65,
@@ -16,10 +16,12 @@ let xizUsage = """
                                   made and kept in this Mac's Secure Enclave (P-256 + ML-DSA-65,
                                   XIZ 1.13, read by Xipper 3.3+; with --level 5 P-256 + ML-DSA-87,
                                   XIZ 1.15, read by Xipper 3.7+): it cannot be copied and is lost
-                                  with the Mac
+                                  with the Mac. --secure-enclave without --signing: an identity in
+                                  the Secure Enclave (ML-KEM-1024 + P-256, kem 3, XIZ 1.15, xizkem1…):
+                                  anyone can send to it, only this Mac opens
   info    [--json] <archive.xiz>  who can open it (recipients, custodians, key files), password
                                   parameters, signatures and the post-quantum status: "complete"
-                                  (every path X-Wing or a password), "partial" or "classical" (X25519
+                                  (every path a password or a post-quantum key), "partial" or "classical" (X25519
                                   paths a quantum computer opens, listed); no password needed
   history <archive.xiz|.aar>      signed changes of an XIZ archive: signer, time, checks, time-stamp;
                                   for a signed Apple Archive, --aea-pem FILE writes the key for `aea -sign-pub`
@@ -177,9 +179,13 @@ XIZ access and signatures (create, edit, and everything that opens an archive):
     let high = level == "5"
     if high && !flag("--pq") && !flag("--secure-enclave") { fail("--level 5 is for post-quantum keys: add --pq", code: 2) }
     if flag("--secure-enclave") {
-        guard flag("--signing"), !flag("--pq") else { fail("--secure-enclave is for signing keys (--signing), without --pq (always post-quantum)", code: 2) }
+        guard !flag("--pq") else { fail("--secure-enclave keys are always post-quantum: drop --pq", code: 2) }
         if let name = value("--keychain") {
-            do { print(try XizKeychain.generateEnclaveSigningKey(name: name, highLevel: high)); exit(0) } catch { fail("\(error)") }
+            do {
+                print(flag("--signing") ? try XizKeychain.generateEnclaveSigningKey(name: name, highLevel: high)
+                                        : try XizKeychain.generateEnclaveIdentity(name: name))
+                exit(0)
+            } catch { fail("\(error)") }
         }
     }
     if let name = value("--keychain") {
@@ -195,14 +201,20 @@ XIZ access and signatures (create, edit, and everything that opens an archive):
     let signing = flag("--signing")
     if flag("--secure-enclave") {
         do {
-            let k = try XizEnclaveSigningKey(highLevel: high)
+            let (t, publicText): (String, String)
+            if signing {
+                let k = try XizEnclaveSigningKey(highLevel: high)
+                (t, publicText) = (k.fileText, k.publicText)
+            } else {
+                let k = try XizIdentity.secureEnclave()
+                (t, publicText) = (k.fileText, k.publicText)
+            }
             let fd = open(out, O_WRONLY | O_CREAT | O_EXCL, 0o600)
             guard fd >= 0 else { fail("cannot create \(out)") }
-            let t = k.fileText
             let ok = t.utf8CString.withUnsafeBufferPointer { write(fd, $0.baseAddress, $0.count - 1) == $0.count - 1 }
             close(fd)
             guard ok else { fail("cannot write \(out)") }
-            print(k.publicText)
+            print(publicText)
             exit(0)
         } catch { fail("\(error)") }
     }
@@ -319,7 +331,9 @@ XIZ access and signatures (create, edit, and everything that opens an archive):
         switch r.kind {
         case .password: "password"
         case .passwordWithFactor: "password + key file"
-        case .publicKey: r.kem == 2 ? "ML-KEM-1024 + X25519 key (post-quantum, high)" : r.kem != nil ? "KEM \(r.kem!) key (unknown to this version)"
+        case .publicKey: r.kem == 2 ? "ML-KEM-1024 + X25519 key (post-quantum, high)"
+            : r.kem == 3 ? "ML-KEM-1024 + P-256 key in a Mac's Secure Enclave (post-quantum, high)"
+            : r.kem != nil ? "KEM \(r.kem!) key (unknown to this version)"
             : r.quantumSafe ? "X-Wing key (post-quantum)" : "X25519 key"
         case let .threshold(k, n): "\(k) of \(n) custodians"
         case .custodian: r.quantumSafe ? "custodian" : "custodian, X25519 key"

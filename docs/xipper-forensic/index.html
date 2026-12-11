@@ -289,7 +289,7 @@
      "name": "Why beta?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "It's a new tool: version 1.0 passed 13 of 13 validation test cases, but it hasn't been used on enough real cases yet. The validation document lists what was tested and what wasn't."
+      "text": "It's a new tool: version 1.0 passed 13 of 13 validation test cases, but it hasn't been used on enough real cases yet. The validation document (in Italian) lists what was tested and what wasn't."
      }
     },
     {
@@ -331,7 +331,7 @@
       <a class="opt" href="https://nicolorisitano82.github.io/xipper/#guides">Guides</a>
       <a class="opt" href="https://nicolorisitano82.github.io/xipper/it/" hreflang="it" lang="it">Italiano</a>
       <a class="opt" href="https://github.com/nicolorisitano82/xipper">GitHub</a>
-      <a class="btn small primary" data-glass="button" data-material="tinted" data-size="md" data-class="bg-blue-600 text-white" href="https://github.com/nicolorisitano82/xipper/releases/latest">Download</a>
+      <a class="btn small primary" data-glass="button" data-material="tinted" data-size="md" data-class="bg-blue-600 text-white" href="https://github.com/nicolorisitano82/xipper/releases/tag/forensic-v1.0.0">Download</a>
     </nav>
   </div>
 </header>
@@ -341,7 +341,7 @@
     <nav class="crumbs" aria-label="Breadcrumb"><a href="https://nicolorisitano82.github.io/xipper/">Xipper</a> › Xipper Forensic · <a href="https://nicolorisitano82.github.io/xipper/it/xipper-forensic/" hreflang="it" lang="it">Italiano</a></nav>
     <article>
       <h1>Xipper Forensic <span class="badge" data-glass="badge">Beta</span></h1>
-      <p class="beta"><strong>Beta.</strong> Xipper Forensic is new and has been validated only on the test cases described in its validation document. Use it alongside your established tools, read VALIDAZIONE.md before a real case and report any problem on GitHub.</p>
+      <p class="beta"><strong>Beta.</strong> Xipper Forensic is new and has been validated only on the test cases described in its validation document. Use it alongside your established tools, read the validation document before a real case and report any problem on GitHub.</p>
       <p class="lead">Acquire, verify and keep digital evidence on a Mac with Apple silicon. Each acquisition becomes a forensic XIZ archive that carries the hash of every block, the source hash, the case and evidence records, the map of unreadable sectors and the chain of custody, all signed. A separate app of the Xipper family, free and MIT-licensed.</p>
       <div class="cta">
         <a class="btn primary" data-glass="button" data-material="tinted" data-class="bg-blue-600 text-white" href="https://github.com/nicolorisitano82/xipper/releases/tag/forensic-v1.0.0">Download the beta</a>
@@ -350,7 +350,7 @@
 <h2>Acquisition in six steps</h2>
 <ul><li><strong>Evidence item:</strong> number, description, model, serial number, seals found.</li><li><strong>Source:</strong> a whole disk or a partition read sector by sector through a small read-only helper; files and folders with a signed inventory; a raw image or an E01 (MD5 and SHA-1 checked); a Mac in recoveryOS through Share Disk.</li><li><strong>Options:</strong> SHA-256 always, MD5 and SHA-1 for compatibility, three read-error modes, compression, password encryption.</li><li><strong>Checks</strong> before starting: passed, warning (kept in the log) or blocked. The startup disk and the destination disk are refused.</li><li><strong>Acquisition</strong> with a disk map of unreadable sectors, pause and interruption with a reason; macOS can't mount the disk while it's read.</li><li><strong>Outcome:</strong> complete, complete with warnings (listed and signed) or failed, with signed JSON and PDF reports.</li></ul>
 <h2>Signed chain of custody</h2>
-<p>The examiner signs with a Xipper key from the Keychain or with a certificate from the Keychain or a smart card (ECDSA P-256 or RSA). Optional RFC 3161 time-stamps, with their qualified status checked against the EU trusted list. Every hand-over adds a signed custody segment without touching the content.</p>
+<p>The examiner signs with a post-quantum Xipper key (hybrid Ed25519 + ML-DSA-65, high level Ed25519 + ML-DSA-87, or kept in the Mac's Secure Enclave) or with a certificate from the Keychain or a smart card (ECDSA P-256 or RSA), alone or together with a Xipper key as one composite signature. From 1.1 the case log, the reports and the receipts are signed with the whole key too, like the archive. Optional RFC 3161 time-stamps, with their qualified status checked against the EU trusted list. Every hand-over adds a signed custody segment without touching the content.</p>
 <h2>Delivery and export</h2>
 <p><strong>Deliver a Copy</strong> prepares a copy for a recipient's key or a password, the raw image, an E01, or single files with their proof of belonging to the signed archive, plus a signed receipt. Images export as raw or E01 (checked with libewf and The Sleuth Kit).</p>
 <h2>Verification without the app</h2>
@@ -358,13 +358,13 @@
 <h2>What it is not</h2>
 <p>It doesn't analyse evidence (timelines, carving, keyword search): it produces and keeps the evidence that analysis tools read, as raw or E01. Apple silicon Macs with macOS 26 or later only, both for the acquiring Mac and for a source Mac in Share Disk.</p>
 <section class="faq" id="faq"><h2>Frequently asked questions</h2>
-<details><summary>Why beta?</summary><p>It's a new tool: version 1.0 passed 13 of 13 validation test cases, but it hasn't been used on enough real cases yet. The validation document lists what was tested and what wasn't.</p></details>
+<details><summary>Why beta?</summary><p>It's a new tool: version 1.0 passed 13 of 13 validation test cases, but it hasn't been used on enough real cases yet. The <a href="https://github.com/nicolorisitano82/xipper/blob/main/docs/forensic/VALIDAZIONE.md">validation document</a> (in Italian) lists what was tested and what wasn't.</p></details>
 <details><summary>Is it the same app as Xipper?</summary><p>No. Xipper Forensic is a separate app with its own version; Xipper itself has no forensic functions, but it opens, verifies and extracts forensic XIZ archives and shows their case records read-only.</p></details>
 <details><summary>Does it prevent tampering?</summary><p>It makes tampering evident, it doesn't prevent it. Write the archive's SHA-256 and the number of hand-overs into your written record.</p></details>
 <details><summary>Is it free?</summary><p>Yes, free and MIT-licensed, like Xipper.</p></details>
 </section>
     </article>
-    <div class="ctabox"><p>Xipper is free, open source and native for Apple Silicon. macOS 26+, M1 or later.</p><a class="btn primary" data-glass="button" data-material="tinted" data-class="bg-blue-600 text-white" href="https://github.com/nicolorisitano82/xipper/releases/tag/forensic-v1.0.0">Download the beta</a></div>
+    <div class="ctabox"><p>Xipper Forensic is free, open source and native for Apple Silicon. macOS 26+, M1 or later.</p><a class="btn primary" data-glass="button" data-material="tinted" data-class="bg-blue-600 text-white" href="https://github.com/nicolorisitano82/xipper/releases/tag/forensic-v1.0.0">Download the beta</a></div>
     <h2>Related guides</h2>
 <ul class="guides-list">
 <li><a href="https://nicolorisitano82.github.io/xipper/encrypted-archive-per-folder-access/"><strong>One encrypted archive, a different view for each person</strong><small>XIZ is an open archive format where each recipient opens only their folders: passwords or public keys, k-of-n unlock, signed history, file erasure, post-quantum keys.</small></a></li>

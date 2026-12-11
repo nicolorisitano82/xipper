@@ -14,7 +14,7 @@ post-quantum recipients and custodians with the hybrid KEM X-Wing (§17), which 
 cryptographic hash of every frame, unreadable-sector maps, case and custody records. **1.11** (draft, 2026-11-12,
 Xipper 3.1) adds delimited tables (CSV, TSV, BED) compressed column by column with OpenZL (§21). **1.12** (draft,
 2026-11-14, Xipper 3.2) adds hybrid post-quantum segment signatures, Ed25519 + ML-DSA-65 (§22). **1.13** (draft,
-2026-11-14, Xipper 3.3) adds segment signatures by a key in a Mac's Secure Enclave, P-256 + ML-DSA-65 (§23). **1.14** (draft, 2026-11-16, Xipper 3.5) adds key commitment, NFC passwords and passwords with a second factor (§24). §25 (informative, Xipper 3.6) states the post-quantum status and policy, without changing the format. **1.15** (draft, 2026-12-11, Xipper 3.7) adds recipients and custodians on a registered KEM, first ML-KEM-1024 + X25519, and composite segment signatures, first Ed25519 + ML-DSA-87 (§26). Reference implementation: `Sources/XipperKit/Xiz/` in Xipper (MIT).
+2026-11-14, Xipper 3.3) adds segment signatures by a key in a Mac's Secure Enclave, P-256 + ML-DSA-65 (§23). **1.14** (draft, 2026-11-16, Xipper 3.5) adds key commitment, NFC passwords and passwords with a second factor (§24). §25 (informative, Xipper 3.6) states the post-quantum status and policy, without changing the format. **1.15** (draft, 2026-12-11, Xipper 3.7) adds recipients and custodians on a registered KEM, first ML-KEM-1024 + X25519 and ML-KEM-1024 + P-256 in a Mac's Secure Enclave, and composite segment signatures: Ed25519 + ML-DSA-87, a certificate + ML-DSA-65 or ML-DSA-87, P-256 + ML-DSA-87 in the Secure Enclave (§26). Writers other than Xipper (libxiz, Xipper XIZ for Windows) write every stanza but sign nothing; they verify every signature. Reference implementation: `Sources/XipperKit/Xiz/` in Xipper (MIT).
 Design rationale (Italian): [reports/Nuovo formato di compressione Xipper.md](reports/Nuovo%20formato%20di%20compressione%20Xipper.md).
 File extension `.xiz`, Uniform Type Identifier `app.xipper.xiz`, media type `application/x-xiz`.
 
@@ -1263,6 +1263,7 @@ when the keys block has a stanza of type 10 or 11 or a segment is signed with al
 |---:|---|---|---|---|
 | 1 | reserved (X-Wing has its own types 6 and 7, §17) | | | |
 | 2 | ML-KEM-1024 + X25519 | 1601 bytes: 2 ‖ pk_M[1568] ‖ pk_X[32] | 1600 bytes: ct_M[1568] ‖ ct_X[32] | seed[32] |
+| 3 | ML-KEM-1024 + P-256, Secure Enclave | 1634 bytes: 3 ‖ pk_M[1568] ‖ pk_P[65] | 1633 bytes: ct_M[1568] ‖ ct_P[65] | Secure Enclave blobs |
 
 kem 2 follows X-Wing's construction (§17) with ML-KEM-1024 (FIPS 203, category 5):
 
@@ -1285,10 +1286,30 @@ Test vector: seed 00 01 … 1f gives a public key whose SHA-256 is
 
 Each kem 2 stanza takes about 1.7 KB of the 64 KiB keys block (about 35 per archive).
 
+**kem 3** (Xipper 3.7) is the same combiner with ECDH over P-256 as the classical half, so that both
+secret keys can be made and kept by a Mac's Secure Enclave, which does ML-KEM-1024 and P-256 but not
+X25519 (CryptoKit `SecureEnclave.MLKEM1024`, `SecureEnclave.P256.KeyAgreement`):
+
+- **keys**: pk_M the ML-KEM-1024 key, pk_P the P-256 key in X9.63 uncompressed form (0x04 ‖ x ‖ y, 65
+  bytes); a writer and a reader refuse a pk_P or ct_P that is not a point of the curve in that form;
+- **encapsulation**: ML-KEM-1024 `Encaps(pk_M)` → (ss_M, ct_M); an ephemeral P-256 key e gives
+  ct_P = e·G (X9.63 uncompressed) and ss_P = the x coordinate of e·pk_P (32 bytes, as SEC 1 ECDH);
+- **shared secret**: SHA3-256(ss_M ‖ ss_P ‖ ct_P ‖ pk_P ‖ `XIZ115-1024-P256`), the label 16 ASCII bytes
+  (the QSF construction of draft-irtf-cfrg-hybrid-kems with a P-256 group, as its P-256 + ML-KEM
+  combinations); P-256 has prime order, so no small-subgroup check is needed beyond the curve check;
+- **secret form**: `XIZ-SECRET-KEY-KEM-SE-1-` + base64url(3 ‖ u16 length (big-endian) ‖ P-256 blob ‖
+  ML-KEM-1024 blob), the opaque `dataRepresentation`s of the Secure Enclave: useless on any other Mac,
+  and lost when the Mac is erased or replaced; a sender should give another credential too;
+- anyone writes to a kem 3 key (Xipper, libxiz, Xipper XIZ for Windows); only the Mac that made it
+  opens. Each kem 3 stanza takes about 1.7 KB, as kem 2.
+
+Xipper: `xipper keygen --secure-enclave -o FILE | --keychain NAME`, Settings › Keys › *In the Secure
+Enclave, High Level*; libxiz: `XIZ_RECIPIENT_KEM` with a 1634-byte key, `xiz create --to KEY`.
+
 **Key texts** (canonical base64url: no `+` `/` `=`, unused trailing bits zero, nothing after; readers
-refuse other spellings): public `xizkem1` + base64url of the 1601-byte key (kem byte included); secret `XIZ-SECRET-KEY-KEM-1-` +
-base64url(kem ‖ seed) (33 bytes). Readers refuse a kem they do not implement in either text.
-Xipper: `xipper keygen --pq --level 5`, Settings › Keys › *Post-quantum, livello alto*; libxiz:
+refuse other spellings): public `xizkem1` + base64url of the key (1601 bytes for kem 2, 1634 for kem 3, kem byte included); secret `XIZ-SECRET-KEY-KEM-1-` +
+base64url(kem ‖ seed) (33 bytes) for kem 2; kem 3 as above. Readers refuse a kem they do not implement in either text.
+Xipper: `xipper keygen --pq --level 5`, Settings › Keys › *Post-quantum, high level*; libxiz:
 `xiz_generate_identity(2, …)`, `XIZ_RECIPIENT_KEM`, `kem_identities`; Xipper XIZ for Windows:
 *Livello alto* in the new-key dialog, `/keygen NAME /pq-high`.
 

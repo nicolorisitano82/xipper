@@ -159,7 +159,7 @@ inline int recipient_type(int kind) {
     return kind == XIZ_SECRET_XWING ? XIZ_RECIPIENT_XWING : kind == XIZ_SECRET_KEM2 ? XIZ_RECIPIENT_KEM : XIZ_RECIPIENT_X25519;
 }
 // The largest public key: kem 2, 1601 bytes.
-constexpr size_t kMaxPublicKey = 1601;
+constexpr size_t kMaxPublicKey = 1634;  // kem 3 (ML-KEM-1024 + P-256)
 std::vector<StoredKey> stored_keys();
 bool new_stored_key(const std::wstring &name, int level, std::wstring &error);  // level as StoredKey
 bool import_stored_key(const std::wstring &path, const std::wstring &name, std::wstring &error);

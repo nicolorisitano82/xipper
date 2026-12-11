@@ -186,7 +186,11 @@ xipper erase archive.xiz path/in/archive...      # archives created with "erasab
 - `--signing`: a classic signing key (Ed25519);
 - `--signing --pq`: a hybrid signing key (Ed25519 + ML-DSA-65);
 - `--signing --pq --level 5`: a high-level composite signing key (Ed25519 + ML-DSA-87, `xizsigc1…`, XIZ 1.15);
-- `--signing --secure-enclave`: a key in this Mac's Secure Enclave (P-256 + ML-DSA-65), which works only on this Mac.
+- `--signing --secure-enclave`: a key in this Mac's Secure Enclave (P-256 + ML-DSA-65), which works only on this Mac;
+- `--signing --secure-enclave --level 5`: the same at the high level (P-256 + ML-DSA-87, `xizsigc1…`, Xipper 3.7+);
+- `--secure-enclave`: an identity in this Mac's Secure Enclave (ML-KEM-1024 + P-256, `xizkem1…`, Xipper 3.7+): anyone encrypts to it, only this Mac opens.
+
+Related options of `create`: `--require-pq` refuses classic X25519 keys; `--certificate NAME --sign KEY` signs with a certificate and a post-quantum key together (a composite signature). `xipper info ARCHIVE [--json]` shows the post-quantum status.
 
 ## Passwords and key files
 

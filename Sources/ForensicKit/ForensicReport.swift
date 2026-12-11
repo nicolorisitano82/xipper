@@ -7,7 +7,7 @@ import XipperKit
 /// (`REPORT.sig`). The PDF for the written record is generated from this JSON (P3).
 public enum ForensicReport {
     public static let format = "xipper-forensic-report-1"
-    public static let toolVersion = "1.0.0"
+    public static let toolVersion = "1.1.0"
 
     /// The report as a JSON object (string keys; values are strings, numbers, booleans, arrays, objects).
     public static func build(archive: URL, password: String? = nil, expectSHA256: [UInt8]? = nil, now: Date? = nil,
@@ -119,7 +119,7 @@ public enum ForensicReport {
     /// A detached signature: `{"file","sha256","signer","key","signature"}`.
     public static func sign(_ file: URL, signer: XizSigner) throws {
         let bytes = try Data(contentsOf: file)
-        let sig = try signer.sign(Array(bytes))
+        let sig = try ForensicCase.sign(Array(bytes), signer: signer)
         let d = ["file": file.lastPathComponent, "sha256": ForensicCase.hex(Array(SHA256.hash(data: bytes))), "signer": signer.label,
                  "key": ForensicCase.keyText(signer), "signature": ForensicCase.base64url(Array(sig))]
         try Data(ForensicCase.json(d)).write(to: signatureURL(file), options: .atomic)

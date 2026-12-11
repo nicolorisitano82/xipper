@@ -24,7 +24,7 @@
 <meta property="og:image" content="https://nicolorisitano82.github.io/xipper/screenshots/archivio.png">
 <meta property="og:image:width" content="1400">
 <meta property="og:image:height" content="885">
-<meta property="og:image:alt" content="Xipper, a native archiver for macOS">
+<meta property="og:image:alt" content="Xipper, archiviatore nativo per macOS">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Xipper Forensic (beta): acquisizione forense su Mac">
 <meta name="twitter:description" content="Xipper Forensic, in beta: acquisisci dischi, cartelle e immagini su Mac con Apple silicon in archivi XIZ forensi firmati, con catena di custodia ed export E01.">
@@ -331,7 +331,7 @@
       <a class="opt" href="https://nicolorisitano82.github.io/xipper/it/#guides">Guide</a>
       <a class="opt" href="https://nicolorisitano82.github.io/xipper/" hreflang="en" lang="en">English</a>
       <a class="opt" href="https://github.com/nicolorisitano82/xipper">GitHub</a>
-      <a class="btn small primary" data-glass="button" data-material="tinted" data-size="md" data-class="bg-blue-600 text-white" href="https://github.com/nicolorisitano82/xipper/releases/latest">Scarica</a>
+      <a class="btn small primary" data-glass="button" data-material="tinted" data-size="md" data-class="bg-blue-600 text-white" href="https://github.com/nicolorisitano82/xipper/releases/tag/forensic-v1.0.0">Scarica</a>
     </nav>
   </div>
 </header>
@@ -341,7 +341,7 @@
     <nav class="crumbs" aria-label="Breadcrumb"><a href="https://nicolorisitano82.github.io/xipper/it/">Xipper</a> › Xipper Forensic · <a href="https://nicolorisitano82.github.io/xipper/xipper-forensic/" hreflang="en" lang="en">English</a></nav>
     <article>
       <h1>Xipper Forensic <span class="badge" data-glass="badge">Beta</span></h1>
-      <p class="beta"><strong>Beta.</strong> Xipper Forensic è nuovo ed è stato validato solo sui casi di prova descritti nel documento di validazione. Usalo affiancato agli strumenti che già usi, leggi VALIDAZIONE.md prima di un incarico reale e segnala ogni problema su GitHub.</p>
+      <p class="beta"><strong>Beta.</strong> Xipper Forensic è nuovo ed è stato validato solo sui casi di prova descritti nel documento di validazione. Usalo affiancato agli strumenti che già usi, leggi il documento di validazione prima di un incarico reale e segnala ogni problema su GitHub.</p>
       <p class="lead">Acquisisci, verifica e custodisci evidenze digitali su un Mac con Apple silicon. Ogni acquisizione diventa un archivio XIZ forense che contiene l'hash di ogni blocco, l'hash della sorgente, i dati del caso e del reperto, la mappa dei settori illeggibili e la catena di custodia, tutto firmato. Un'app separata della famiglia Xipper, gratuita e con licenza MIT.</p>
       <div class="cta">
         <a class="btn primary" data-glass="button" data-material="tinted" data-class="bg-blue-600 text-white" href="https://github.com/nicolorisitano82/xipper/releases/tag/forensic-v1.0.0">Scarica la beta</a>
@@ -350,7 +350,7 @@
 <h2>L&#x27;acquisizione in sei passi</h2>
 <ul><li><strong>Reperto:</strong> numero, descrizione, modello, numero di serie, sigilli trovati.</li><li><strong>Sorgente:</strong> un disco intero o una partizione letti settore per settore tramite un piccolo helper in sola lettura; file e cartelle con un inventario firmato; un'immagine raw o un E01 (con verifica di MD5 e SHA-1); un Mac in recoveryOS tramite Condividi disco.</li><li><strong>Opzioni:</strong> SHA-256 sempre, MD5 e SHA-1 per compatibilità, tre modalità per gli errori di lettura, compressione, cifratura con password.</li><li><strong>Controlli</strong> prima di partire: superato, avviso (registrato nel log) o bloccato. Il disco di avvio e quello di destinazione vengono rifiutati.</li><li><strong>Acquisizione</strong> con la mappa dei settori illeggibili, pausa e interruzione motivata; macOS non può montare il disco mentre viene letto.</li><li><strong>Esito:</strong> completa, completa con avvisi (elencati e firmati) o fallita, con report JSON e PDF firmati.</li></ul>
 <h2>Catena di custodia firmata</h2>
-<p>L'operatore firma con una chiave Xipper nel Portachiavi o con un certificato del Portachiavi o di una smart card (ECDSA P-256 o RSA). Marche temporali RFC 3161 opzionali, con lo stato qualificato verificato sull'elenco di fiducia UE (per l'Italia, AgID). Ogni passaggio di mano aggiunge un segmento di custodia firmato senza toccare il contenuto.</p>
+<p>L'operatore firma con una chiave Xipper post-quantum (ibrida Ed25519 + ML-DSA-65, di livello alto Ed25519 + ML-DSA-87, oppure custodita nel Secure Enclave del Mac) o con un certificato del Portachiavi o di una smart card (ECDSA P-256 o RSA), da solo o insieme a una chiave Xipper in un'unica firma composita. Dalla 1.1 anche registro del caso, report e ricevute sono firmati con la chiave intera, come l'archivio. Marche temporali RFC 3161 opzionali, con lo stato qualificato verificato sull'elenco di fiducia UE (per l'Italia, AgID). Ogni passaggio di mano aggiunge un segmento di custodia firmato senza toccare il contenuto.</p>
 <h2>Consegna ed esportazione</h2>
 <p><strong>Consegna una copia</strong> prepara una copia per la chiave di un destinatario o con una password, l'immagine raw, un E01 o singoli file con la prova di appartenenza all'archivio firmato, più una ricevuta firmata. Le immagini si esportano raw o E01 (verificati con libewf e The Sleuth Kit).</p>
 <h2>Verifica senza l&#x27;app</h2>
@@ -358,13 +358,13 @@
 <h2>Cosa non è</h2>
 <p>Non analizza le evidenze (timeline, carving, ricerca per parole chiave): produce e custodisce l'evidenza che gli strumenti di analisi leggono, in raw o E01. Solo Mac con Apple silicon e macOS 26 o successivo, sia per il Mac che acquisisce sia per un Mac sorgente in Condividi disco.</p>
 <section class="faq" id="faq"><h2>Domande frequenti</h2>
-<details><summary>Perché beta?</summary><p>È uno strumento nuovo: la versione 1.0 ha superato 13 casi di prova su 13 della validazione, ma non è ancora stata usata su abbastanza casi reali. Il documento di validazione elenca cosa è stato provato e cosa no.</p></details>
+<details><summary>Perché beta?</summary><p>È uno strumento nuovo: la versione 1.0 ha superato 13 casi di prova su 13 della validazione, ma non è ancora stata usata su abbastanza casi reali. Il <a href="https://github.com/nicolorisitano82/xipper/blob/main/docs/forensic/VALIDAZIONE.md">documento di validazione</a> elenca cosa è stato provato e cosa no.</p></details>
 <details><summary>È la stessa app di Xipper?</summary><p>No. Xipper Forensic è un'app separata con la sua versione; Xipper non ha funzioni forensi, ma apre, verifica ed estrae gli archivi XIZ forensi e ne mostra i dati del caso in sola lettura.</p></details>
 <details><summary>Impedisce le manomissioni?</summary><p>Le rende evidenti, non le impedisce. Scrivi nel verbale lo SHA-256 dell'archivio e il numero di passaggi di mano.</p></details>
 <details><summary>È gratuito?</summary><p>Sì, gratuito e con licenza MIT, come Xipper.</p></details>
 </section>
     </article>
-    <div class="ctabox"><p>Xipper è gratuito, open source e nativo per Apple Silicon. macOS 26+, M1 o successivi.</p><a class="btn primary" data-glass="button" data-material="tinted" data-class="bg-blue-600 text-white" href="https://github.com/nicolorisitano82/xipper/releases/tag/forensic-v1.0.0">Scarica la beta</a></div>
+    <div class="ctabox"><p>Xipper Forensic è gratuito, open source e nativo per Apple Silicon. macOS 26+, M1 o successivi.</p><a class="btn primary" data-glass="button" data-material="tinted" data-class="bg-blue-600 text-white" href="https://github.com/nicolorisitano82/xipper/releases/tag/forensic-v1.0.0">Scarica la beta</a></div>
     <h2>Guide correlate</h2>
 <ul class="guides-list">
 <li><a href="https://nicolorisitano82.github.io/xipper/it/archivio-cifrato-accesso-cartelle/"><strong>Un archivio cifrato, una vista diversa per ogni persona</strong><small>XIZ è un formato aperto in cui ogni destinatario apre solo le sue cartelle: password o chiavi pubbliche, sblocco k su n, cronologia firmata, cancellazione, post-quantum.</small></a></li>
