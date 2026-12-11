@@ -1272,8 +1272,8 @@ kem 2 follows X-Wing's construction (§17) with ML-KEM-1024 (FIPS 203, category 
 - **encapsulation**: ML-KEM-1024 `Encaps(pk_M)` → (ss_M, ct_M); an ephemeral X25519 key e gives
   ct_X = X25519(e, 9) and ss_X = X25519(e, pk_X);
 - **shared secret**: SHA3-256(ss_M ‖ ss_X ‖ ct_X ‖ pk_X ‖ `XIZ115-1024`), the label 11 ASCII bytes
-  (the C2PRI combiner of draft-irtf-cfrg-hybrid-kems, as X-Wing; ML-KEM is C2PRI for every
-  parameter set);
+  (the C2PRI combiner of the CG framework, draft-irtf-cfrg-hybrid-kems-12 §5.5, as X-Wing; ML-KEM is
+  C2PRI for every parameter set);
 - an **all-zero ss_X** (pk_X or ct_X a low-order point) is refused: the writer does not encapsulate to
   such a key, the reader treats the stanza as not opened. Implementations must agree here, or a crafted
   stanza would open in one reader and not in another;
@@ -1282,7 +1282,10 @@ kem 2 follows X-Wing's construction (§17) with ML-KEM-1024 (FIPS 203, category 
   would share the X25519 key and make the two public keys linkable.
 
 Test vector: seed 00 01 … 1f gives a public key whose SHA-256 is
-`d221634928e05e0393caf17bbf687dfa873d0dbf32b556fcbaf83c1ad69f2f53`.
+`d221634928e05e0393caf17bbf687dfa873d0dbf32b556fcbaf83c1ad69f2f53`. Full known-answer vectors for kem 2
+and kem 3 (keys, ciphertexts, shared secrets, key ids, KEKs, with fixed randomness) are in
+`libxiz/tests/fixtures/kem-vectors.json`, made by `libxiz/tests/kem_vectors.c` and checked with
+CryptoKit by `XizKEMVectorTests`.
 
 Each kem 2 stanza takes about 1.7 KB of the 64 KiB keys block (about 35 per archive).
 
@@ -1295,8 +1298,8 @@ X25519 (CryptoKit `SecureEnclave.MLKEM1024`, `SecureEnclave.P256.KeyAgreement`):
 - **encapsulation**: ML-KEM-1024 `Encaps(pk_M)` → (ss_M, ct_M); an ephemeral P-256 key e gives
   ct_P = e·G (X9.63 uncompressed) and ss_P = the x coordinate of e·pk_P (32 bytes, as SEC 1 ECDH);
 - **shared secret**: SHA3-256(ss_M ‖ ss_P ‖ ct_P ‖ pk_P ‖ `XIZ115-1024-P256`), the label 16 ASCII bytes
-  (the QSF construction of draft-irtf-cfrg-hybrid-kems with a P-256 group, as its P-256 + ML-KEM
-  combinations); P-256 has prime order, so no small-subgroup check is needed beyond the curve check;
+  (the same CG framework with the P-256 group, as MLKEM768-P256 of
+  draft-irtf-cfrg-concrete-hybrid-kems-04 but with ML-KEM-1024: the Secure Enclave has no P-384); P-256 has prime order, so no small-subgroup check is needed beyond the curve check;
 - **secret form**: `XIZ-SECRET-KEY-KEM-SE-1-` + base64url(3 ‖ u16 length (big-endian) ‖ P-256 blob ‖
   ML-KEM-1024 blob), the opaque `dataRepresentation`s of the Secure Enclave: useless on any other Mac,
   and lost when the Mac is erased or replaced; a sender should give another credential too;

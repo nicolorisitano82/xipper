@@ -252,6 +252,10 @@ if(XIZ_FUZZ)
 endif()
 
 if(XIZ_TESTS AND NOT WIN32)
+  # Known-answer vectors for kem 2 and kem 3 (tests/fixtures/kem-vectors.json), not a test itself.
+  add_executable(xiz_kem_vectors tests/kem_vectors.c)
+  target_link_libraries(xiz_kem_vectors PRIVATE xiz xiz_crypto xiz_mlkem xiz_mlkem1024)
+  target_include_directories(xiz_kem_vectors PRIVATE src)
   add_executable(xiz_security tests/security.c)
   target_link_libraries(xiz_security PRIVATE xiz xiz_crypto)
   target_include_directories(xiz_security PRIVATE src)
