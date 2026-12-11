@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xipper — native archiver for macOS on Apple Silicon</title>
+<meta name="description" content="Xipper is a fast, native archiver for macOS on Apple Silicon: ZIP, 7z, tar, RAR, Apple Archive and XIZ, with per-folder access, signed history, PAR2 repair, archives mounted as volumes, a CLI and an MCP server. Free and MIT-licensed.">
+<meta property="og:title" content="Xipper — native archiver for macOS on Apple Silicon">
+<meta property="og:description" content="ZIP, 7z, tar, RAR, Apple Archive and XIZ. Edit archives without extracting, mount them in Finder, repair them with PAR2. Free and MIT-licensed.">
+<meta property="og:image" content="https://nicolorisitano82.github.io/xipper/screenshots/archivio.png">
+<meta property="og:url" content="https://nicolorisitano82.github.io/xipper/">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root {
+    --bg: #fbfbfd;
+    --surface: #ffffff;
+    --surface-2: #f2f3f7;
+    --text: #1d1d1f;
+    --muted: #5f6370;
+    --border: #e3e5ec;
+    --accent: #2f6bff;
+    --accent-ink: #ffffff;
+    --accent-soft: #e8efff;
+    --code-bg: #f2f3f7;
+    --shadow: 0 1px 2px rgba(20, 25, 40, .06), 0 12px 32px rgba(20, 25, 40, .08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f1115;
+      --surface: #171a21;
+      --surface-2: #1d2129;
+      --text: #ececf1;
+      --muted: #a1a6b3;
+      --border: #2a2f3a;
+      --accent: #6f9bff;
+      --accent-ink: #0b1020;
+      --accent-soft: #1b2540;
+      --code-bg: #1d2129;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 12px 32px rgba(0, 0, 0, .35);
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0f1115;
+    --surface: #171a21;
+    --surface-2: #1d2129;
+    --text: #ececf1;
+    --muted: #a1a6b3;
+    --border: #2a2f3a;
+    --accent: #6f9bff;
+    --accent-ink: #0b1020;
+    --accent-soft: #1b2540;
+    --code-bg: #1d2129;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 12px 32px rgba(0, 0, 0, .35);
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 17px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code {
+    font: .88em/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    background: var(--code-bg);
+    padding: .1em .35em;
+    border-radius: 5px;
+  }
+  pre {
+    margin: 0;
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+    overflow-x: auto;
+    font: 14px/1.6 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  pre code { background: none; padding: 0; font-size: inherit; }
+  .prompt { color: var(--muted); user-select: none; }
+  .comment { color: var(--muted); }
+
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 16px; }
+  @media (min-width: 720px) { .wrap { padding: 0 32px; } }
+
+  header.top {
+    position: sticky; top: 0; z-index: 10;
+    background: color-mix(in srgb, var(--bg) 85%, transparent);
+    backdrop-filter: saturate(180%) blur(12px);
+    -webkit-backdrop-filter: saturate(180%) blur(12px);
+    border-bottom: 1px solid var(--border);
+  }
+  header.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 56px; gap: 16px; }
+  .brand { font-weight: 700; font-size: 18px; color: var(--text); letter-spacing: -.01em; }
+  .brand:hover { text-decoration: none; }
+  nav.links { display: flex; gap: 20px; font-size: 15px; }
+  nav.links a { color: var(--muted); }
+  nav.links a:hover { color: var(--text); text-decoration: none; }
+  @media (max-width: 600px) { nav.links .opt { display: none; } }
+
+  .hero { padding: 72px 0 40px; text-align: center; }
+  .hero h1 {
+    font-size: clamp(34px, 6vw, 56px);
+    line-height: 1.08;
+    letter-spacing: -.025em;
+    margin: 0 auto 18px;
+    max-width: 16ch;
+  }
+  .hero p.lead {
+    font-size: clamp(17px, 2.2vw, 20px);
+    color: var(--muted);
+    max-width: 640px;
+    margin: 0 auto 28px;
+  }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 12px 22px; border-radius: 999px;
+    font-weight: 600; font-size: 16px;
+    border: 1px solid var(--border);
+    background: var(--surface); color: var(--text);
+  }
+  .btn:hover { text-decoration: none; border-color: var(--muted); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .btn.primary:hover { filter: brightness(1.06); }
+  .meta { margin-top: 16px; font-size: 14px; color: var(--muted); }
+
+  .shot { margin: 40px auto 0; max-width: 1000px; }
+  .shot img, .gallery img {
+    width: 100%; height: auto; display: block;
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    border: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  section { padding: 64px 0; }
+  section + section { border-top: 1px solid var(--border); }
+  h2 {
+    font-size: clamp(26px, 3.6vw, 34px);
+    letter-spacing: -.02em;
+    line-height: 1.15;
+    margin: 0 0 10px;
+  }
+  .sub { color: var(--muted); margin: 0 0 32px; max-width: 680px; }
+
+  .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px 22px;
+  }
+  .card h3 { margin: 0 0 6px; font-size: 17px; letter-spacing: -.005em; }
+  .card p { margin: 0; color: var(--muted); font-size: 15.5px; }
+
+  .formats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
+  .chip {
+    font-size: 14px; padding: 5px 12px; border-radius: 999px;
+    background: var(--accent-soft); color: var(--text);
+    border: 1px solid var(--border);
+  }
+
+  .split { display: grid; gap: 32px; align-items: center; }
+  @media (min-width: 860px) { .split { grid-template-columns: 1fr 1fr; } }
+  ul.list { margin: 0; padding: 0; list-style: none; }
+  ul.list li { padding: 10px 0; border-bottom: 1px solid var(--border); }
+  ul.list li:last-child { border-bottom: 0; }
+  ul.list strong { display: block; }
+  ul.list span { color: var(--muted); font-size: 15.5px; }
+
+  .gallery { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+  .gallery figure { margin: 0; }
+  .gallery figcaption { margin-top: 10px; font-size: 14px; color: var(--muted); text-align: center; }
+
+  .stat { display: flex; gap: 24px; flex-wrap: wrap; margin: 8px 0 28px; }
+  .stat div { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px 20px; min-width: 200px; flex: 1; }
+  .stat b { display: block; font-size: 30px; letter-spacing: -.02em; }
+  .stat small { color: var(--muted); font-size: 14px; }
+
+  ol.steps { padding-left: 20px; margin: 0 0 20px; }
+  ol.steps li { margin-bottom: 10px; }
+
+  footer { padding: 40px 0 56px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--border); }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 24px; justify-content: space-between; }
+  footer nav { display: flex; flex-wrap: wrap; gap: 16px; }
+  footer a { color: var(--muted); }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#">Xipper</a>
+    <nav class="links">
+      <a class="opt" href="#features">Features</a>
+      <a class="opt" href="#xiz">XIZ</a>
+      <a class="opt" href="#cli">CLI</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/nicolorisitano82/xipper">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap hero">
+    <h1>The archiver your Mac deserves.</h1>
+    <p class="lead">Xipper is a native archiver for macOS on Apple Silicon. Create, extract, verify, encrypt, repair and edit ZIP, 7z, tar, RAR and Apple Archive files without leaving the Finder. It comes with a CLI and an MCP server for scripts and AI agents.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/nicolorisitano82/xipper/releases/latest">Download for macOS</a>
+      <a class="btn" href="https://github.com/nicolorisitano82/xipper">View on GitHub</a>
+    </div>
+    <p class="meta">Free · MIT license · Apple Silicon · macOS 26 or later · No account, no telemetry</p>
+    <div class="shot">
+      <img src="screenshots/archivio.png" width="1400" height="885" alt="An XIZ archive open in Xipper: entries, inspector, verification and PAR2 recovery data">
+    </div>
+  </div>
+
+  <section id="features">
+    <div class="wrap">
+      <h2>Everything an archiver should do, done natively</h2>
+      <p class="sub">Xipper doesn't depend on any third-party software at run time. The open-source codecs are compiled into the app and tuned for Apple Silicon.</p>
+
+      <div class="stat">
+        <div><b>0.33 s</b><small>to create a 316 MB ZIP on an M3 Max</small></div>
+        <div><b>6.57 s</b><small>for Archive Utility on the same files</small></div>
+      </div>
+
+      <div class="grid">
+        <div class="card"><h3>Fast on Apple Silicon</h3><p>Parallel ZIP writing, parallel gzip, bzip2 and BGZF, multi-threaded xz, zstd and LZMA2, and 7-Zip's ARM64 assembly LZMA decoder.</p></div>
+        <div class="card"><h3>Edit without extracting</h3><p>Delete, rename and add entries. ZIP, 7z and XIZ leave untouched entries as they are, without recompressing them.</p></div>
+        <div class="card"><h3>Mount archives as volumes</h3><p>Open an archive in the Finder and edit it in place. When you eject it, Xipper writes the changes back. No kernel extension needed.</p></div>
+        <div class="card"><h3>PAR2 recovery data</h3><p>Compatible with par2cmdline and MultiPar. Repairs damaged archives even when data was shifted by an insertion or a deletion.</p></div>
+        <div class="card"><h3>Safe extraction</h3><p>Never writes outside the destination. Blocks zip slip, external symlinks and zip bombs, and keeps the quarantine flag on extracted files. Every reader is fuzz-tested, and the RAR and 7z decoders run in a sandboxed process.</p></div>
+        <div class="card"><h3>Strong encryption</h3><p>AES-256 for ZIP and 7z (with encrypted names), AEA for Apple Archive, and Argon2id with AES-256-GCM for XIZ. Passwords can be saved in the Keychain and unlocked with Touch ID.</p></div>
+        <div class="card"><h3>Zips that work on Windows</h3><p>No <code>.DS_Store</code> or <code>__MACOSX</code>, NFC names, and on request no names Windows can't extract (<code>CON</code>, trailing dots, reserved characters).</p></div>
+        <div class="card"><h3>Change format safely</h3><p>Convert ZIP to 7z and back by copying the compressed bytes as they are. Xipper shows the plan first and verifies the new archive before it takes the name. With little free disk space, it converts one block at a time.</p></div>
+        <div class="card"><h3>Built into macOS</h3><p>Finder extension, Quick Actions, Quick Look previews and thumbnails, Shortcuts actions, Dock progress and an optional menu bar extra.</p></div>
+      </div>
+
+      <div class="formats" aria-label="Supported formats">
+        <span class="chip">ZIP · ZIP64 · split</span>
+        <span class="chip">7z</span>
+        <span class="chip">tar · gz · bz2 · xz · zst · lz4 · br</span>
+        <span class="chip">RAR · RAR5 (read)</span>
+        <span class="chip">Apple Archive · AEA</span>
+        <span class="chip">cpio</span>
+        <span class="chip">lz4 · brotli</span>
+        <span class="chip">XIZ</span>
+        <span class="chip">BAM · CRAM 3.1 · BGZF</span>
+      </div>
+    </div>
+  </section>
+
+  <section id="xiz">
+    <div class="wrap split">
+      <div>
+        <h2>XIZ: an open archive format for sensitive data</h2>
+        <p class="sub">XIZ is Xipper's own format, with a <a href="https://github.com/nicolorisitano82/xipper/blob/main/docs/XIZ_SPEC.md">public specification</a>. It does things no common archive format can.</p>
+        <ul class="list">
+          <li><strong>Per-folder access</strong><span>Several recipients, each with a password or an X25519 public key. Each one sees and extracts only their own folders. The other folders don't even show up.</span></li>
+          <li><strong>k-of-n unlock</strong><span>A folder opens only when, for example, 2 of 3 holders unlock it together (Shamir secret sharing).</span></li>
+          <li><strong>Signed history</strong><span>Every change is signed with Ed25519, chained to the previous one and optionally timestamped (RFC 3161). Anyone can check the history without the password.</span></li>
+          <li><strong>Proof of one file</strong><span>Prove that a file belongs to a signed archive without handing over the rest (Merkle tree, RFC 6962).</span></li>
+          <li><strong>Erasure</strong><span>Each file has its own key. Destroying the key makes that file unreadable in every version of the archive.</span></li>
+        </ul>
+      </div>
+      <div class="gallery" style="grid-template-columns: 1fr;">
+        <figure>
+          <img src="screenshots/accesso.png" width="1000" height="961" alt="The Access sheet: reserved folders and who can open them" loading="lazy">
+          <figcaption>Per-folder access: who can open what</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="cli">
+    <div class="wrap split">
+      <div>
+        <h2>For scripts and AI agents</h2>
+        <p class="sub">Everything the app does is also in the <code>xipper</code> command. <code>xipper mcp</code> runs an MCP server so AI agents can use archives, limited to the folders you allow and with an audit log of every action.</p>
+        <ul class="list">
+          <li><strong>Genomics built in</strong><span>Read and write CRAM 3.1. Write the <code>.bai</code>, <code>.csi</code>, <code>.crai</code>, <code>.fai</code> and tabix indexes, output BGZF that matches <code>bgzip</code>, and check VCF, BCF, BAM and CRAM files.</span></li>
+          <li><strong>Keys in the Keychain</strong><span>Refer to identities and signing keys as <code>keychain:NAME</code>. They unlock with Touch ID.</span></li>
+          <li><strong>Signed Apple Archives</strong><span>macOS's own <code>aea</code> tool can verify the signature.</span></li>
+        </ul>
+      </div>
+<pre><code><span class="comment"># Zip for a Windows colleague</span>
+<span class="prompt">$ </span>xipper create --windows-names report.zip Report/
+
+<span class="comment"># ZIP to 7z, copying compressed data as is</span>
+<span class="prompt">$ </span>xipper convert photos.zip --to 7z
+
+<span class="comment"># Check the signed history, no password needed</span>
+<span class="prompt">$ </span>xipper history contracts.xiz
+
+<span class="comment"># Sign an Apple Archive with a Keychain key</span>
+<span class="prompt">$ </span>xipper create -f aar --sign keychain:work out.aar src/
+
+<span class="comment"># Expose archives to an AI agent</span>
+<span class="prompt">$ </span>xipper mcp</code></pre>
+    </div>
+  </section>
+
+  <section id="screens">
+    <div class="wrap">
+      <h2>A look inside</h2>
+      <p class="sub">Available in English and Italian.</p>
+      <div class="gallery">
+        <figure>
+          <img src="screenshots/comprimi.png" width="1000" height="780" alt="Xipper's main window: drop files to compress, with format, level and password" loading="lazy">
+          <figcaption>Drop files, pick a format, compress</figcaption>
+        </figure>
+        <figure>
+          <img src="screenshots/firme.png" width="1400" height="885" alt="The inspector with the signature of every change" loading="lazy">
+          <figcaption>The signed history of an XIZ archive</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="install">
+    <div class="wrap split">
+      <div>
+        <h2>Install</h2>
+        <p class="sub">Requires a Mac with Apple Silicon and macOS 26 or later.</p>
+        <ol class="steps">
+          <li>Download the latest <code>.dmg</code> from <a href="https://github.com/nicolorisitano82/xipper/releases/latest">GitHub Releases</a> and drag <strong>Xipper</strong> into <strong>Applications</strong>.</li>
+          <li>Xipper is signed with its own certificate, not an Apple Developer ID, so macOS blocks it the first time you open it. Go to <strong>System Settings › Privacy &amp; Security</strong> and click <strong>Open Anyway</strong>.</li>
+          <li>On first launch Xipper offers to turn on the Finder extension, become the default app for archives and install the <code>xipper</code> command.</li>
+        </ol>
+        <p>Every release ships with a <code>.sha256</code> checksum. You can also <a href="https://github.com/nicolorisitano82/xipper#build-and-test">build Xipper from source</a> with Xcode or SwiftPM.</p>
+      </div>
+<pre><code><span class="comment"># Or clear the quarantine flag from Terminal</span>
+<span class="prompt">$ </span>xattr -dr com.apple.quarantine /Applications/Xipper.app
+
+<span class="comment"># Build the core and the CLI from source</span>
+<span class="prompt">$ </span>git clone https://github.com/nicolorisitano82/xipper
+<span class="prompt">$ </span>cd xipper &amp;&amp; swift build -c release</code></pre>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Xipper · MIT license · by Nicolò Risitano</span>
+    <nav>
+      <a href="https://github.com/nicolorisitano82/xipper">GitHub</a>
+      <a href="https://github.com/nicolorisitano82/xipper/releases">Releases</a>
+      <a href="https://github.com/nicolorisitano82/xipper/blob/main/docs/XIZ_SPEC.md">XIZ specification</a>
+      <a href="https://github.com/nicolorisitano82/xipper/blob/main/docs/BENCHMARK.md">Benchmarks</a>
+      <a href="https://github.com/nicolorisitano82/xipper/blob/main/docs/README-USER.en.md">User guide</a>
+      <a href="https://github.com/nicolorisitano82/xipper/issues">Issues</a>
+    </nav>
+  </div>
+</footer>
+
+</body>
+</html>
