@@ -195,10 +195,14 @@ static void kem2_combine(const uint8_t ss_m[32], const uint8_t ss_x[32], const u
     secure_zero(in, sizeof in);
 }
 
+/* An all-zero X25519 result (a low-order point) is refused in both directions (§26.1), as CryptoKit does. */
+static const uint8_t kem2_zero[32];
+
 static int kem2_decap(const kem2_key *k, const uint8_t ct[XIZ_KEM2_CIPHERTEXT], uint8_t ss[32]) {
     uint8_t ss_m[32], ss_x[32];
     if (xiz_mlkem1024_dec(ss_m, ct, k->sk_m) != 0) return 0;
     crypto_x25519(ss_x, k->sk_x, ct + XIZ_MLKEM1024_CIPHERTEXT);
+    if (ct_equal(ss_x, kem2_zero, 32)) { secure_zero(ss_m, 32); return 0; }
     kem2_combine(ss_m, ss_x, ct + XIZ_MLKEM1024_CIPHERTEXT, k->pk + 1 + XIZ_MLKEM1024_PUBLICKEY, ss);
     secure_zero(ss_m, 32);
     secure_zero(ss_x, 32);
@@ -212,6 +216,7 @@ int kem2_encap(const uint8_t pk[XIZ_KEM2_PUBLIC], uint8_t ct[XIZ_KEM2_CIPHERTEXT
     int ok = xiz_mlkem1024_enc_derand(ct, ss_m, pk + 1, coins) == 0;
     crypto_x25519_public_key(ct + XIZ_MLKEM1024_CIPHERTEXT, esk);
     crypto_x25519(ss_x, esk, pk + 1 + XIZ_MLKEM1024_PUBLICKEY);
+    if (ct_equal(ss_x, kem2_zero, 32)) ok = 0;
     kem2_combine(ss_m, ss_x, ct + XIZ_MLKEM1024_CIPHERTEXT, pk + 1 + XIZ_MLKEM1024_PUBLICKEY, ss);
     secure_zero(coins, 32);
     secure_zero(esk, 32);
@@ -443,6 +448,7 @@ int keys_open(const uint8_t *block, size_t n, const uint8_t sb[XIZ_SUPERBLOCK], 
         memset(si, 0, sizeof *si);
         si->type = st[i].type;
         si->label = "";
+        if (kk.keks) secure_zero(kk.keks, kk.n * 32);
         free(kk.keks);
         kk.keks = NULL;
         if (!has_dir && st[i].type == 1) {
@@ -595,6 +601,7 @@ int keys_open(const uint8_t *block, size_t n, const uint8_t sb[XIZ_SUPERBLOCK], 
         }
         }
     }
+    if (kk.keks) secure_zero(kk.keks, kk.n * 32);
     free(kk.keks);
     /* Thresholds: k shares rebuild T, whose HKDF opens the threshold stanza's bundle. */
     for (size_t i = 0; i < out->n_stanzas && rc == XIZ_OK; i++) {

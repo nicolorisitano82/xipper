@@ -325,7 +325,7 @@ XIZ access and signatures (create, edit, and everything that opens an archive):
     if let w = info.weakKDF { print("password parameters: weak (Argon2id \(w.memoryKiB / 1024) MiB, \(w.iterations) passes)") }
     switch pq.encryption {
     case .none: print("post-quantum: not encrypted")
-    case .complete: print("post-quantum: complete (every path is X-Wing or a password)")
+    case .complete: print("post-quantum: complete (every path is a password or a post-quantum key)")
     case .partial, .classical:
         print("post-quantum: \(pq.encryption.rawValue) — a quantum computer opens what these reach:")
         for r in pq.exposed { print("  \(r.label.isEmpty ? "(no label)" : r.label): \(kind(r))") }

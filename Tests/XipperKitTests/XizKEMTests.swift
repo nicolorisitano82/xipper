@@ -99,6 +99,35 @@ struct XizKEMTests {
         #expect(throws: XipperError.self) { _ = try XizIdentity(secretText: "XIZ-SECRET-KEY-KEM-1-" + Base64URL.encode([3] + [UInt8](repeating: 1, count: 32))) }
     }
 
+    /// Fixed vector, shared with libxiz (security.c): seed 00…1f → SHA-256 of the 1601-byte public key.
+    @Test func fixedVector() throws {
+        let k = try XizKEM.Kem2Key(seed: (0..<32).map { UInt8($0) })
+        #expect(k.publicKey.count == 1601 && k.publicKey[0] == 2)
+        #expect(hex(Array(SHA256.hash(data: k.publicKey))) == "d221634928e05e0393caf17bbf687dfa873d0dbf32b556fcbaf83c1ad69f2f53")
+    }
+
+    /// Review of 11/12/2026: an all-zero X25519 result is refused both ways (§26.1), and key texts are
+    /// canonical (one text per key).
+    @Test func lowOrderAndCanonicalTexts() throws {
+        let k = XizKEM.Kem2Key.generate()
+        var weak = k.publicKey
+        weak.replaceSubrange(1569..<1601, with: [UInt8](repeating: 0, count: 32))
+        #expect(throws: (any Error).self) { _ = try XizKEM.encapsulate(weak) }
+        var (ct, _) = try XizKEM.encapsulate(k.publicKey)
+        ct.replaceSubrange(1568..<1600, with: [UInt8](repeating: 0, count: 32))
+        #expect(throws: (any Error).self) { _ = try k.decapsulate(ct) }
+        let id = XizIdentity.highLevel()
+        var t = Array(id.publicText.utf8)
+        // the last character carries 2 unused bits: set one
+        let alphabet = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_".utf8)
+        let v = alphabet.firstIndex(of: t[t.count - 1])!
+        t[t.count - 1] = alphabet[v ^ 1]
+        #expect(throws: XipperError.self) { _ = try XizIdentity.publicKey(fromText: String(decoding: t, as: UTF8.self)) }
+        let plus = id.publicText.replacingOccurrences(of: "-", with: "+")
+        if plus != id.publicText { #expect(throws: XipperError.self) { _ = try XizIdentity.publicKey(fromText: plus) } }
+        #expect(throws: XipperError.self) { _ = try XizIdentity(secretText: id.secretText + "A") }
+    }
+
     /// A kem 2 recipient and a 2-of-3 group with a kem 2 custodian: the archive is XIZ 1.15, opens
     /// with each credential, and its status is complete.
     @Test func archiveRoundTrip() throws {
@@ -122,7 +151,7 @@ struct XizKEMTests {
         try withCredentials(passwords: ["custode tre"], identities: [cust]) { () throws in let f = try files(a); #expect(f == all) }
         try withCredentials(passwords: ["custode tre"], identities: [xw]) { () throws in let f = try files(a); #expect(f == all) }
         try withCredentials(identities: [cust]) { #expect(throws: XipperError.self) { _ = try files(a) } }
-        // An X-Wing key with the same 32-byte seed is another key: it opens nothing here.
+        // Another kind of key (a new X-Wing identity) opens nothing here.
         try withCredentials(identities: [XizIdentity(postQuantum: true)]) { #expect(throws: XipperError.self) { _ = try files(a) } }
         try withCredentials(identities: [me]) { () throws in _ = try Xipper.test(a) }
     }

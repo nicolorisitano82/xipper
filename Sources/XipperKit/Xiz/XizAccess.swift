@@ -467,7 +467,9 @@ enum Base64URL {
     static func decode(_ s: String) -> [UInt8]? {
         var t = s.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
         while t.count % 4 != 0 { t += "=" }
-        return Data(base64Encoded: t).map { Array($0) }
+        // Canonical only: one text per key (no '+' or '/', unused trailing bits zero).
+        guard let b = Data(base64Encoded: t).map({ Array($0) }), encode(b) == s else { return nil }
+        return b
     }
 }
 

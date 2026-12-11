@@ -598,7 +598,8 @@ Nessun cambio di formato; spec §25 (informativa).
 - ✅ **firma composita** (algoritmo 6, registro dei componenti): Ed25519 + ML-DSA-87 (`xizsigc1…`), valida solo se tutti i componenti lo sono e almeno uno è post-quantum; la metà Ed25519 usata da sola è segnalata come per le chiavi ibride;
 - ✅ **libxiz**: legge e scrive kem 2 (mlkem-native a 1024), verifica l'algoritmo 6 (mldsa-native a 87, solo verifica), `xiz info` / `xiz history` nominano stanze e componenti;
 - ✅ **Windows**: «Livello alto» in «Nuova chiave», `/keygen NOME /pq-high`, destinatari, custodi e credenziali kem 2, componenti delle firme;
-- da fare: firma composita con certificato o smart card + ML-DSA, e con ML-DSA-87 nel Secure Enclave; kem 3 (Secure Enclave) riservato; revisione esterna del combinatore del kem 2 prima di congelare la 1.15.
+- da fare: firma composita con certificato o smart card + ML-DSA, e con ML-DSA-87 nel Secure Enclave; kem 3 (Secure Enclave) riservato; revisione esterna umana del combinatore del kem 2 prima di congelare la 1.15.
+- ✅ **revisione indipendente del kem 2** (11/12/2026, [REVISIONE_KEM2.md](REVISIONE_KEM2.md)): combinatore, seme, KEK, AAD e interoperabilità a posto. Corretti: X25519 con risultato tutto zero (ora rifiutato anche da libxiz, come da CryptoKit), KEK non azzerate, testi chiave non canonici; spec §26.1 precisata, vettore di prova fisso.
 
 ### xipper-forensic (prodotto separato, dalla 3.1 prevista in origine)
 

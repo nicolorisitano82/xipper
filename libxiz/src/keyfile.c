@@ -93,6 +93,19 @@ static const char *find(const char *s, const char *end, const char *needle) {
 static size_t b64_decode(const char *p, const char *end, uint8_t *out, size_t cap);
 static size_t b64_encode(const uint8_t *in, size_t n, char *out, size_t cap);
 
+/* Whether [p, end) is exactly the base64url text of in[0..n) (canonical: no extra characters, unused
+ * trailing bits zero). */
+static int b64_canonical(const char *p, const char *end, const uint8_t *in, size_t n) {
+    size_t want = b64_encode(in, n, NULL, 0);
+    if ((size_t)(end - p) != want) return 0;
+    char *t = malloc(want + 1);
+    if (!t) return 0;
+    b64_encode(in, n, t, want + 1);
+    int ok = memcmp(t, p, want) == 0;
+    free(t);
+    return ok;
+}
+
 int xiz_parse_secret(const char *text, size_t len, uint8_t out[32]) {
     if (!text || !out) return XIZ_E_ARG;
     const char *end = text + len;
@@ -106,8 +119,10 @@ int xiz_parse_secret(const char *text, size_t len, uint8_t out[32]) {
         const char *p;
         if ((p = find(line, le, "XIZ-SECRET-KEY-KEM-1-"))) {  /* kem ‖ seed (§26.1); only kem 2 here */
             uint8_t buf[48];
-            size_t n = b64_decode(p + 21, le, buf, sizeof buf);
-            int ok = n == 33 && buf[0] == 2;
+            const char *e = le;
+            while (e > p + 21 && (e[-1] == ' ' || e[-1] == '\t' || e[-1] == '\r')) e--;
+            size_t n = b64_decode(p + 21, e, buf, sizeof buf);
+            int ok = n == 33 && buf[0] == 2 && b64_canonical(p + 21, e, buf, 33);
             if (ok) memcpy(out, buf + 1, 32);
             secure_zero(buf, sizeof buf);
             return ok ? XIZ_SECRET_KEM2 : XIZ_E_ARG;
@@ -225,7 +240,7 @@ int xiz_parse_public_key(const char *text, size_t len, uint8_t *out, size_t cap,
     } else if (len > 7 && !memcmp(text, "xizkem1", 7)) {  /* kem ‖ key (§26.1): kem 2, 1601 bytes */
         if (cap < XIZ_KEM2_PUBLIC) return XIZ_E_ARG;
         n = b64_decode(text + 7, text + len, out, cap);
-        kind = n == XIZ_KEM2_PUBLIC && out[0] == 2 && 7 + b64_encode(out, n, NULL, 0) == len ? XIZ_SECRET_KEM2 : 0;
+        kind = n == XIZ_KEM2_PUBLIC && out[0] == 2 && b64_canonical(text + 7, text + len, out, n) ? XIZ_SECRET_KEM2 : 0;
     } else if (len > 6 && !memcmp(text, "xizpq1", 6)) {
         n = b64_decode(text + 6, text + len, out, cap);
         kind = n == 1216 && 6 + b64_encode(out, 1216, NULL, 0) == len ? XIZ_SECRET_XWING : 0;

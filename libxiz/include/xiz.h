@@ -118,7 +118,8 @@ typedef struct xiz_open_options {
 /* Key files (the text Xipper writes): returns the kind and the 32 secret bytes, XIZ_E_ARG for a
  * malformed key, XIZ_E_NOT_FOUND when the text holds none. Recognized, one per file:
  * XIZ-SECRET-KEY-1-… and AGE-SECRET-KEY-1… (X25519, for `identities`), XIZ-SECRET-KEY-PQ-1-… and
- * AGE-SECRET-KEY-PQ-1… (X-Wing seed, for `pq_identities`), XIZ-FACTOR-1-… (for `factors`). */
+ * AGE-SECRET-KEY-PQ-1… (X-Wing seed, for `pq_identities`), XIZ-SECRET-KEY-KEM-1-… (kem 2 seed, for
+ * `kem_identities`, XIZ 1.15), XIZ-FACTOR-1-… (for `factors`). */
 #define XIZ_SECRET_X25519 1
 #define XIZ_SECRET_XWING  2
 #define XIZ_SECRET_FACTOR 3

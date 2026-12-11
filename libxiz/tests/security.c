@@ -1502,6 +1502,49 @@ static void test_kem_writer(const char *scratch) {
     CHECK(open_kem(b, n, s2, NULL, &e) == XIZ_E_WRONG_PASSWORD);  /* one custodian of two */
     CHECK(open_kem(b, n, NULL, "pw", &e) == XIZ_E_WRONG_PASSWORD);
     free(b);
+    /* review of 11/12/2026: a public key whose X25519 part is a low-order point is refused (§26.1) */
+    memset(k1 + 1569, 0, 32);
+    CHECK(xiz_writer_create(&w, path, &o, 1, &e) != XIZ_OK);
+    CHECK(xiz_parse_public_key(pub1, strlen(pub1), k1, sizeof k1, &kl) == XIZ_SECRET_KEM2);
+    /* canonical texts: an extra character, or a changed unused trailing bit, is refused */
+    char longer[96];
+    snprintf(longer, sizeof longer, "%sA", sec1);
+    CHECK(xiz_parse_secret(longer, strlen(longer), s2) == XIZ_E_ARG);
+    {
+        static char alt[2200];
+        snprintf(alt, sizeof alt, "%s", pub1);
+        size_t L = strlen(alt);
+        static const char *al = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+        const char *pos = strchr(al, alt[L - 1]);
+        alt[L - 1] = al[(pos - al) ^ 1];
+        CHECK(xiz_parse_public_key(alt, L, k2, sizeof k2, &kl) == XIZ_E_ARG);
+        CHECK(xiz_parse_public_key(pub2, strlen(pub2), k2, sizeof k2, &kl) == XIZ_SECRET_KEM2);
+    }
+    /* fixed vector, shared with XizKEMTests.fixedVector: seed 00…1f */
+    {
+        static const char hexd[] = "d221634928e05e0393caf17bbf687dfa873d0dbf32b556fcbaf83c1ad69f2f53";
+        char vs[96], vp[2200];
+        uint8_t seed[33], h[32];
+        seed[0] = 2;
+        for (int i = 0; i < 32; i++) seed[1 + i] = (uint8_t)i;
+        /* XIZ-SECRET-KEY-KEM-1- + base64url(2 ‖ 00…1f) */
+        static const char *al = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+        size_t o2 = (size_t)snprintf(vs, sizeof vs, "XIZ-SECRET-KEY-KEM-1-");
+        uint32_t acc = 0; int bits = 0;
+        for (int i = 0; i < 33; i++) {
+            acc = acc << 8 | seed[i]; bits += 8;
+            while (bits >= 6) { bits -= 6; vs[o2++] = al[(acc >> bits) & 63]; }
+        }
+        if (bits) vs[o2++] = al[(acc << (6 - bits)) & 63];
+        vs[o2] = 0;
+        CHECK(xiz_public_from_secret(vs, strlen(vs), vp, sizeof vp) == XIZ_OK);
+        CHECK(xiz_parse_public_key(vp, strlen(vp), k2, sizeof k2, &kl) == XIZ_SECRET_KEM2);
+        sha256(k2, 1601, h);
+        char got[65];
+        for (int i = 0; i < 32; i++) snprintf(got + 2 * i, 3, "%02x", h[i]);
+        CHECK(strcmp(got, hexd) == 0);
+    }
+    xiz_parse_public_key(pub1, strlen(pub1), k1, sizeof k1, &kl);
     /* only kem 2 is written */
     k1[0] = 3;
     CHECK(xiz_writer_create(&w, path, &o, 1, &e) != XIZ_OK);

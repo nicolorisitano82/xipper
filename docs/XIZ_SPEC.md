@@ -1246,8 +1246,12 @@ when the keys block has a stanza of type 10 or 11 or a segment is signed with al
   for the id starts with its kem byte.
 - Bundles, nonces, associated data, labels and thresholds are as in §13.3 and §17; type 11 shares
   combine with those of types 5 and 7 of the same threshold id.
-- A reader that knows the kem but finds another `ct_length` refuses **the stanza**, not the archive
-  (the other credentials still open it). A reader that does not know the kem skips the stanza and
+- A reader that knows the kem but finds another `ct_length`, consistent with the stanza's length,
+  refuses **the stanza**, not the archive (the other credentials still open it). A `ct_length` that
+  does not fit the stanza makes it malformed like any other stanza (§6.2): its label no longer parses,
+  and the keys block may be refused.
+- The key id is a deterministic fingerprint of the public key, so an archive can be linked to its
+  recipient (as with types 3 and 6); labels are visible too. A reader that does not know the kem skips the stanza and
   should say which kem it met ("update the reader"), when nothing else opens the archive.
 
 **KEM registry**
@@ -1263,12 +1267,23 @@ kem 2 follows X-Wing's construction (§17) with ML-KEM-1024 (FIPS 203, category 
   X25519 gives pk_X = X25519(sk_X, 9);
 - **encapsulation**: ML-KEM-1024 `Encaps(pk_M)` → (ss_M, ct_M); an ephemeral X25519 key e gives
   ct_X = X25519(e, 9) and ss_X = X25519(e, pk_X);
-- **shared secret**: SHA3-256(ss_M ‖ ss_X ‖ ct_X ‖ pk_X ‖ `XIZ115-1024`), the label 11 ASCII bytes;
-- a damaged ciphertext gives another secret (implicit rejection), so the stanza does not open.
+- **shared secret**: SHA3-256(ss_M ‖ ss_X ‖ ct_X ‖ pk_X ‖ `XIZ115-1024`), the label 11 ASCII bytes
+  (the C2PRI combiner of draft-irtf-cfrg-hybrid-kems, as X-Wing; ML-KEM is C2PRI for every
+  parameter set);
+- an **all-zero ss_X** (pk_X or ct_X a low-order point) is refused: the writer does not encapsulate to
+  such a key, the reader treats the stanza as not opened. Implementations must agree here, or a crafted
+  stanza would open in one reader and not in another;
+- a damaged ciphertext gives another secret (implicit rejection), so the stanza does not open;
+- a seed belongs to one kem: the same 32 bytes must not be used for X-Wing (§17) and kem 2, which
+  would share the X25519 key and make the two public keys linkable.
+
+Test vector: seed 00 01 … 1f gives a public key whose SHA-256 is
+`d221634928e05e0393caf17bbf687dfa873d0dbf32b556fcbaf83c1ad69f2f53`.
 
 Each kem 2 stanza takes about 1.7 KB of the 64 KiB keys block (about 35 per archive).
 
-**Key texts**: public `xizkem1` + base64url of the 1601-byte key (kem byte included); secret `XIZ-SECRET-KEY-KEM-1-` +
+**Key texts** (canonical base64url: no `+` `/` `=`, unused trailing bits zero, nothing after; readers
+refuse other spellings): public `xizkem1` + base64url of the 1601-byte key (kem byte included); secret `XIZ-SECRET-KEY-KEM-1-` +
 base64url(kem ‖ seed) (33 bytes). Readers refuse a kem they do not implement in either text.
 Xipper: `xipper keygen --pq --level 5`, Settings › Keys › *Post-quantum, livello alto*; libxiz:
 `xiz_generate_identity(2, …)`, `XIZ_RECIPIENT_KEM`, `kem_identities`; Xipper XIZ for Windows:
