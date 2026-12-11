@@ -197,6 +197,7 @@
     <nav class="links">
       <a class="opt" href="#features">Features</a>
       <a class="opt" href="#xiz">XIZ</a>
+      <a class="opt" href="#windows">Windows</a>
       <a class="opt" href="#cli">CLI</a>
       <a href="#install">Install</a>
       <a href="https://github.com/nicolorisitano82/xipper">GitHub</a>
@@ -212,7 +213,8 @@
       <a class="btn primary" href="https://github.com/nicolorisitano82/xipper/releases/latest">Download for macOS</a>
       <a class="btn" href="https://github.com/nicolorisitano82/xipper">View on GitHub</a>
     </div>
-    <p class="meta">Free · MIT license · Apple Silicon · macOS 26 or later · No account, no telemetry</p>
+    <p class="meta">Free · MIT license · Apple Silicon · macOS 26 or later · No account, no telemetry<br>
+      Sharing XIZ archives with someone on Windows? <a href="#windows">There's a Windows app too</a>.</p>
     <div class="shot">
       <img src="screenshots/archivio.png" width="1400" height="885" alt="An XIZ archive open in Xipper: entries, inspector, verification and PAR2 recovery data">
     </div>
@@ -273,6 +275,19 @@
           <figcaption>Per-folder access: who can open what</figcaption>
         </figure>
       </div>
+    </div>
+  </section>
+
+  <section id="windows">
+    <div class="wrap">
+      <h2>XIZ archives on Windows</h2>
+      <p class="sub">Xipper itself is a Mac app. <strong>Xipper XIZ for Windows</strong> is a free companion app, so the people you send archives to can open them on a PC. It handles the XIZ format only.</p>
+      <div class="grid">
+        <div class="card"><h3>Open, verify, extract</h3><p>Browse an XIZ archive like a folder in File Explorer, extract all or part of it, verify it and repair a copy from the recovery record.</p></div>
+        <div class="card"><h3>All of XIZ's protection</h3><p>Passwords, second factors, XIZ and age keys (including post-quantum), k-of-n holders and per-folder access. Each person opens only what's addressed to them.</p></div>
+        <div class="card"><h3>Nothing to install</h3><p>A single executable for Windows 10 and 11, on x86_64 and ARM64. MIT-licensed, in 7 languages.</p></div>
+      </div>
+      <p style="margin-top:24px">It's an early preview, tested under Wine but not yet on a real Windows PC. It can also create XIZ archives, but signatures and Apple codecs (LZRAVEN, LZMESH) aren't supported yet. <a href="https://github.com/nicolorisitano82/xipper/releases/tag/windows-v0.7.0">Download the Windows preview →</a></p>
     </div>
   </section>
 
@@ -349,6 +364,7 @@
     <nav>
       <a href="https://github.com/nicolorisitano82/xipper">GitHub</a>
       <a href="https://github.com/nicolorisitano82/xipper/releases">Releases</a>
+      <a href="https://github.com/nicolorisitano82/xipper/releases/tag/windows-v0.7.0">XIZ for Windows</a>
       <a href="https://github.com/nicolorisitano82/xipper/blob/main/docs/XIZ_SPEC.md">XIZ specification</a>
       <a href="https://github.com/nicolorisitano82/xipper/blob/main/docs/BENCHMARK.md">Benchmarks</a>
       <a href="https://github.com/nicolorisitano82/xipper/blob/main/docs/README-USER.en.md">User guide</a>
