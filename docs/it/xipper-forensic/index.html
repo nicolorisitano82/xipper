@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xipper Forensic (beta): acquisizione forense su Mac</title>
+<meta name="description" content="Xipper Forensic, in beta: acquisisci dischi, cartelle e immagini su Mac con Apple silicon in archivi XIZ forensi firmati, con catena di custodia ed export E01.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://nicolorisitano82.github.io/xipper/it/xipper-forensic/">
+<link rel="alternate" hreflang="en" href="https://nicolorisitano82.github.io/xipper/xipper-forensic/">
+<link rel="alternate" hreflang="it" href="https://nicolorisitano82.github.io/xipper/it/xipper-forensic/">
+<link rel="alternate" hreflang="x-default" href="https://nicolorisitano82.github.io/xipper/xipper-forensic/">
+<link rel="icon" type="image/png" sizes="32x32" href="https://nicolorisitano82.github.io/xipper/assets/favicon-32.png">
+<link rel="apple-touch-icon" href="https://nicolorisitano82.github.io/xipper/assets/apple-touch-icon.png">
+<meta name="theme-color" content="#2f6bff">
+<meta name="author" content="Nicolò Risitano">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Xipper">
+<meta property="og:locale" content="it_IT">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:title" content="Xipper Forensic (beta): acquisizione forense su Mac">
+<meta property="og:description" content="Xipper Forensic, in beta: acquisisci dischi, cartelle e immagini su Mac con Apple silicon in archivi XIZ forensi firmati, con catena di custodia ed export E01.">
+<meta property="og:url" content="https://nicolorisitano82.github.io/xipper/it/xipper-forensic/">
+<meta property="og:image" content="https://nicolorisitano82.github.io/xipper/screenshots/archivio.png">
+<meta property="og:image:width" content="1400">
+<meta property="og:image:height" content="885">
+<meta property="og:image:alt" content="Xipper, a native archiver for macOS">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Xipper Forensic (beta): acquisizione forense su Mac">
+<meta name="twitter:description" content="Xipper Forensic, in beta: acquisisci dischi, cartelle e immagini su Mac con Apple silicon in archivi XIZ forensi firmati, con catena di custodia ed export E01.">
+<meta name="twitter:image" content="https://nicolorisitano82.github.io/xipper/screenshots/archivio.png">
+<style>
+  :root {
+    --bg: #fbfbfd;
+    --surface: #ffffff;
+    --surface-2: #f2f3f7;
+    --text: #1d1d1f;
+    --muted: #5f6370;
+    --border: #e3e5ec;
+    --accent: #2f6bff;
+    --accent-ink: #ffffff;
+    --accent-soft: #e8efff;
+    --code-bg: #f2f3f7;
+    --shadow: 0 1px 2px rgba(20, 25, 40, .06), 0 12px 32px rgba(20, 25, 40, .08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f1115;
+      --surface: #171a21;
+      --surface-2: #1d2129;
+      --text: #ececf1;
+      --muted: #a1a6b3;
+      --border: #2a2f3a;
+      --accent: #6f9bff;
+      --accent-ink: #0b1020;
+      --accent-soft: #1b2540;
+      --code-bg: #1d2129;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 12px 32px rgba(0, 0, 0, .35);
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0f1115;
+    --surface: #171a21;
+    --surface-2: #1d2129;
+    --text: #ececf1;
+    --muted: #a1a6b3;
+    --border: #2a2f3a;
+    --accent: #6f9bff;
+    --accent-ink: #0b1020;
+    --accent-soft: #1b2540;
+    --code-bg: #1d2129;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 12px 32px rgba(0, 0, 0, .35);
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 17px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code {
+    font: .88em/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    background: var(--code-bg);
+    padding: .1em .35em;
+    border-radius: 5px;
+  }
+  pre {
+    margin: 0;
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+    overflow-x: auto;
+    font: 14px/1.6 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  pre code { background: none; padding: 0; font-size: inherit; }
+  .prompt { color: var(--muted); user-select: none; }
+  .comment { color: var(--muted); }
+
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 16px; }
+  @media (min-width: 720px) { .wrap { padding: 0 32px; } }
+
+  header.top {
+    position: sticky; top: 0; z-index: 10;
+    background: color-mix(in srgb, var(--bg) 85%, transparent);
+    backdrop-filter: saturate(180%) blur(12px);
+    -webkit-backdrop-filter: saturate(180%) blur(12px);
+    border-bottom: 1px solid var(--border);
+  }
+  header.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 56px; gap: 16px; }
+  .brand { font-weight: 700; font-size: 18px; color: var(--text); letter-spacing: -.01em; }
+  .brand:hover { text-decoration: none; }
+  nav.links { display: flex; gap: 20px; font-size: 15px; }
+  nav.links a { color: var(--muted); }
+  nav.links a:hover { color: var(--text); text-decoration: none; }
+  @media (max-width: 600px) { nav.links .opt { display: none; } }
+
+  .hero { padding: 72px 0 40px; text-align: center; }
+  .hero h1 {
+    font-size: clamp(34px, 6vw, 56px);
+    line-height: 1.08;
+    letter-spacing: -.025em;
+    margin: 0 auto 18px;
+    max-width: 16ch;
+  }
+  .hero p.lead {
+    font-size: clamp(17px, 2.2vw, 20px);
+    color: var(--muted);
+    max-width: 640px;
+    margin: 0 auto 28px;
+  }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 12px 22px; border-radius: 999px;
+    font-weight: 600; font-size: 16px;
+    border: 1px solid var(--border);
+    background: var(--surface); color: var(--text);
+  }
+  .btn:hover { text-decoration: none; border-color: var(--muted); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .btn.primary:hover { filter: brightness(1.06); }
+  .meta { margin-top: 16px; font-size: 14px; color: var(--muted); }
+
+  .shot { margin: 40px auto 0; max-width: 1000px; }
+  .shot img, .gallery img {
+    width: 100%; height: auto; display: block;
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    border: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  section { padding: 64px 0; }
+  section + section { border-top: 1px solid var(--border); }
+  h2 {
+    font-size: clamp(26px, 3.6vw, 34px);
+    letter-spacing: -.02em;
+    line-height: 1.15;
+    margin: 0 0 10px;
+  }
+  .sub { color: var(--muted); margin: 0 0 32px; max-width: 680px; }
+
+  .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px 22px;
+  }
+  .card h3 { margin: 0 0 6px; font-size: 17px; letter-spacing: -.005em; }
+  .card p { margin: 0; color: var(--muted); font-size: 15.5px; }
+
+  .formats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
+  .chip {
+    font-size: 14px; padding: 5px 12px; border-radius: 999px;
+    background: var(--accent-soft); color: var(--text);
+    border: 1px solid var(--border);
+  }
+
+  .split { display: grid; gap: 32px; align-items: center; }
+  @media (min-width: 860px) { .split { grid-template-columns: 1fr 1fr; } }
+  ul.list { margin: 0; padding: 0; list-style: none; }
+  ul.list li { padding: 10px 0; border-bottom: 1px solid var(--border); }
+  ul.list li:last-child { border-bottom: 0; }
+  ul.list strong { display: block; }
+  ul.list span { color: var(--muted); font-size: 15.5px; }
+
+  .gallery { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+  .gallery figure { margin: 0; }
+  .gallery figcaption { margin-top: 10px; font-size: 14px; color: var(--muted); text-align: center; }
+
+  .stat { display: flex; gap: 24px; flex-wrap: wrap; margin: 8px 0 28px; }
+  .stat div { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px 20px; min-width: 200px; flex: 1; }
+  .stat b { display: block; font-size: 30px; letter-spacing: -.02em; }
+  .stat small { color: var(--muted); font-size: 14px; }
+
+  ol.steps { padding-left: 20px; margin: 0 0 20px; }
+  ol.steps li { margin-bottom: 10px; }
+
+  footer { padding: 40px 0 56px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--border); }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 24px; justify-content: space-between; }
+  footer nav { display: flex; flex-wrap: wrap; gap: 16px; }
+  footer a { color: var(--muted); }
+</style>
+<style>
+  .crumbs { font-size: 14px; color: var(--muted); margin: 28px 0 0; }
+  .crumbs a { color: var(--muted); }
+  .guide h1 { font-size: clamp(30px, 5vw, 44px); line-height: 1.12; margin: 12px 0 16px; letter-spacing: -.02em; }
+  .guide h2 { margin-top: 40px; }
+  .guide p, .guide li { font-size: 17px; line-height: 1.6; }
+  .guide ul { padding-left: 22px; }
+  .guide li { margin: 6px 0; }
+  .faq details { border: 1px solid var(--border); border-radius: 12px; padding: 14px 18px; margin: 10px 0; background: var(--surface); }
+  .faq summary { cursor: pointer; font-weight: 600; }
+  .faq details p { margin: 10px 0 0; color: var(--muted); }
+  .guides-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; padding: 0; list-style: none; }
+  .guides-list a { display: block; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); text-decoration: none; color: var(--text); height: 100%; }
+  .guides-list a:hover { border-color: var(--accent); }
+  .guides-list small { display: block; color: var(--muted); margin-top: 4px; font-size: 13px; line-height: 1.4; }
+  .ctabox { margin: 48px 0; padding: 24px; border-radius: 16px; background: var(--accent-soft); }
+  .ctabox p { margin: 0 0 14px; }
+  .badge { display: inline-block; vertical-align: middle; font-size: 14px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+           padding: 4px 10px; border-radius: 999px; background: #ffb020; color: #1d1300; margin-left: 8px; }
+  .beta { border: 1px solid #ffb020; border-radius: 12px; padding: 12px 16px; background: rgba(255, 176, 32, .12); font-size: 15px !important; }
+</style>
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "SoftwareApplication",
+   "@id": "https://nicolorisitano82.github.io/xipper/xipper-forensic/#app",
+   "name": "Xipper Forensic",
+   "applicationCategory": "SecurityApplication",
+   "applicationSubCategory": "Digital forensics",
+   "operatingSystem": "macOS 26 or later (Apple Silicon)",
+   "softwareVersion": "1.0.0 (beta)",
+   "downloadUrl": "https://github.com/nicolorisitano82/xipper/releases/tag/forensic-v1.0.0",
+   "url": "https://nicolorisitano82.github.io/xipper/xipper-forensic/",
+   "license": "https://opensource.org/licenses/MIT",
+   "isAccessibleForFree": true,
+   "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "EUR"
+   },
+   "author": {
+    "@type": "Person",
+    "name": "Nicolò Risitano",
+    "url": "https://github.com/nicolorisitano82"
+   },
+   "isRelatedTo": {
+    "@id": "https://nicolorisitano82.github.io/xipper/#app"
+   }
+  },
+  {
+   "@type": "WebPage",
+   "@id": "https://nicolorisitano82.github.io/xipper/it/xipper-forensic/",
+   "url": "https://nicolorisitano82.github.io/xipper/it/xipper-forensic/",
+   "name": "Xipper Forensic (beta): acquisizione forense su Mac",
+   "description": "Xipper Forensic, in beta: acquisisci dischi, cartelle e immagini su Mac con Apple silicon in archivi XIZ forensi firmati, con catena di custodia ed export E01.",
+   "inLanguage": "it",
+   "dateModified": "2026-12-11",
+   "about": {
+    "@id": "https://nicolorisitano82.github.io/xipper/xipper-forensic/#app"
+   },
+   "isPartOf": {
+    "@id": "https://nicolorisitano82.github.io/xipper/#site"
+   }
+  },
+  {
+   "@type": "BreadcrumbList",
+   "itemListElement": [
+    {
+     "@type": "ListItem",
+     "position": 1,
+     "name": "Xipper",
+     "item": "https://nicolorisitano82.github.io/xipper/it/"
+    },
+    {
+     "@type": "ListItem",
+     "position": 2,
+     "name": "Xipper Forensic",
+     "item": "https://nicolorisitano82.github.io/xipper/it/xipper-forensic/"
+    }
+   ]
+  },
+  {
+   "@type": "FAQPage",
+   "mainEntity": [
+    {
+     "@type": "Question",
+     "name": "Perché beta?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "È uno strumento nuovo: la versione 1.0 ha superato 13 casi di prova su 13 della validazione, ma non è ancora stata usata su abbastanza casi reali. Il documento di validazione elenca cosa è stato provato e cosa no."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "È la stessa app di Xipper?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "No. Xipper Forensic è un'app separata con la sua versione; Xipper non ha funzioni forensi, ma apre, verifica ed estrae gli archivi XIZ forensi e ne mostra i dati del caso in sola lettura."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Impedisce le manomissioni?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Le rende evidenti, non le impedisce. Scrivi nel verbale lo SHA-256 dell'archivio e il numero di passaggi di mano."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "È gratuito?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Sì, gratuito e con licenza MIT, come Xipper."
+     }
+    }
+   ]
+  }
+ ]
+}
+</script>
+</head>
+<body>
+<!-- Generated by scripts/make-site.py: edit the script, not this file. -->
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="https://nicolorisitano82.github.io/xipper/it/">Xipper</a>
+    <nav class="links">
+      <a class="opt" href="https://nicolorisitano82.github.io/xipper/it/#guides">Guide</a>
+      <a class="opt" href="https://nicolorisitano82.github.io/xipper/" hreflang="en" lang="en">English</a>
+      <a href="https://github.com/nicolorisitano82/xipper/releases/latest">Scarica</a>
+      <a href="https://github.com/nicolorisitano82/xipper">GitHub</a>
+    </nav>
+  </div>
+</header>
+<main>
+  <div class="wrap guide">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="https://nicolorisitano82.github.io/xipper/it/">Xipper</a> › Xipper Forensic · <a href="https://nicolorisitano82.github.io/xipper/xipper-forensic/" hreflang="en" lang="en">English</a></nav>
+    <article>
+      <h1>Xipper Forensic <span class="badge">beta</span></h1>
+      <p class="beta"><strong>Beta.</strong> Xipper Forensic è nuovo ed è stato validato solo sui casi di prova descritti nel documento di validazione. Usalo affiancato agli strumenti che già usi, leggi VALIDAZIONE.md prima di un incarico reale e segnala ogni problema su GitHub.</p>
+      <p class="lead">Acquisisci, verifica e custodisci evidenze digitali su un Mac con Apple silicon. Ogni acquisizione diventa un archivio XIZ forense che contiene l'hash di ogni blocco, l'hash della sorgente, i dati del caso e del reperto, la mappa dei settori illeggibili e la catena di custodia, tutto firmato. Un'app separata della famiglia Xipper, gratuita e con licenza MIT.</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/nicolorisitano82/xipper/releases/tag/forensic-v1.0.0">Scarica la beta</a>
+        <a class="btn" href="https://github.com/nicolorisitano82/xipper">GitHub</a>
+      </div>
+<h2>L&#x27;acquisizione in sei passi</h2>
+<ul><li><strong>Reperto:</strong> numero, descrizione, modello, numero di serie, sigilli trovati.</li><li><strong>Sorgente:</strong> un disco intero o una partizione letti settore per settore tramite un piccolo helper in sola lettura; file e cartelle con un inventario firmato; un'immagine raw o un E01 (con verifica di MD5 e SHA-1); un Mac in recoveryOS tramite Condividi disco.</li><li><strong>Opzioni:</strong> SHA-256 sempre, MD5 e SHA-1 per compatibilità, tre modalità per gli errori di lettura, compressione, cifratura con password.</li><li><strong>Controlli</strong> prima di partire: superato, avviso (registrato nel log) o bloccato. Il disco di avvio e quello di destinazione vengono rifiutati.</li><li><strong>Acquisizione</strong> con la mappa dei settori illeggibili, pausa e interruzione motivata; macOS non può montare il disco mentre viene letto.</li><li><strong>Esito:</strong> completa, completa con avvisi (elencati e firmati) o fallita, con report JSON e PDF firmati.</li></ul>
+<h2>Catena di custodia firmata</h2>
+<p>L'operatore firma con una chiave Xipper nel Portachiavi o con un certificato del Portachiavi o di una smart card (ECDSA P-256 o RSA). Marche temporali RFC 3161 opzionali, con lo stato qualificato verificato sull'elenco di fiducia UE (per l'Italia, AgID). Ogni passaggio di mano aggiunge un segmento di custodia firmato senza toccare il contenuto.</p>
+<h2>Consegna ed esportazione</h2>
+<p><strong>Consegna una copia</strong> prepara una copia per la chiave di un destinatario o con una password, l'immagine raw, un E01 o singoli file con la prova di appartenenza all'archivio firmato, più una ricevuta firmata. Le immagini si esportano raw o E01 (verificati con libewf e The Sleuth Kit).</p>
+<h2>Verifica senza l&#x27;app</h2>
+<p>Chi riceve l'evidenza può controllarla su Linux, Windows o macOS con <code>xiz</code>, un lettore indipendente del formato scritto in C: <code>xiz forensic R01.xiz</code>. Il formato è descritto nella <a href="https://github.com/nicolorisitano82/xipper/blob/main/docs/XIZ_SPEC.md">specifica XIZ</a> (§20).</p>
+<h2>Cosa non è</h2>
+<p>Non analizza le evidenze (timeline, carving, ricerca per parole chiave): produce e custodisce l'evidenza che gli strumenti di analisi leggono, in raw o E01. Solo Mac con Apple silicon e macOS 26 o successivo, sia per il Mac che acquisisce sia per un Mac sorgente in Condividi disco.</p>
+<section class="faq" id="faq"><h2>Domande frequenti</h2>
+<details><summary>Perché beta?</summary><p>È uno strumento nuovo: la versione 1.0 ha superato 13 casi di prova su 13 della validazione, ma non è ancora stata usata su abbastanza casi reali. Il documento di validazione elenca cosa è stato provato e cosa no.</p></details>
+<details><summary>È la stessa app di Xipper?</summary><p>No. Xipper Forensic è un'app separata con la sua versione; Xipper non ha funzioni forensi, ma apre, verifica ed estrae gli archivi XIZ forensi e ne mostra i dati del caso in sola lettura.</p></details>
+<details><summary>Impedisce le manomissioni?</summary><p>Le rende evidenti, non le impedisce. Scrivi nel verbale lo SHA-256 dell'archivio e il numero di passaggi di mano.</p></details>
+<details><summary>È gratuito?</summary><p>Sì, gratuito e con licenza MIT, come Xipper.</p></details>
+</section>
+    </article>
+    <div class="ctabox"><p>Xipper è gratuito, open source e nativo per Apple Silicon. macOS 26+, M1 o successivi.</p><a class="btn primary" href="https://github.com/nicolorisitano82/xipper/releases/tag/forensic-v1.0.0">Scarica la beta</a></div>
+    <h2>Guide correlate</h2>
+<ul class="guides-list">
+<li><a href="https://nicolorisitano82.github.io/xipper/it/archivio-cifrato-accesso-cartelle/"><strong>Un archivio cifrato, una vista diversa per ogni persona</strong><small>XIZ è un formato aperto in cui ogni destinatario apre solo le sue cartelle: password o chiavi pubbliche, sblocco k su n, cronologia firmata, cancellazione, post-quantum.</small></a></li>
+<li><a href="https://nicolorisitano82.github.io/xipper/it/aprire-xiz-windows/"><strong>Aprire gli archivi XIZ su Windows</strong><small>Xipper XIZ per Windows apre, verifica ed estrae archivi XIZ su Windows 10 e 11 (x64 e ARM64): password, chiavi, accesso per cartella. Gratis, senza installazione.</small></a></li>
+<li><a href="https://nicolorisitano82.github.io/xipper/it/riparare-zip-danneggiato/"><strong>Riparare archivi danneggiati su Mac</strong><small>Proteggi gli archivi con dati di recupero PAR2 e ripara ZIP, 7z e XIZ danneggiati su macOS, anche con byte inseriti o tolti. Compatibile par2cmdline.</small></a></li>
+</ul>
+  </div>
+</main>
+<footer>
+  <div class="wrap">
+    <span>Xipper · licenza MIT · di Nicolò Risitano</span>
+    <nav>
+      <a href="https://github.com/nicolorisitano82/xipper">GitHub</a>
+      <a href="https://github.com/nicolorisitano82/xipper/releases">Releases</a>
+      <a href="https://nicolorisitano82.github.io/xipper/it/aprire-file-rar-mac/">Aprire i file RAR su Mac</a> <a href="https://nicolorisitano82.github.io/xipper/it/7z-su-mac/">Creare e aprire file 7z su Mac</a> <a href="https://nicolorisitano82.github.io/xipper/it/zip-con-password-mac/">Creare uno ZIP con password su Mac</a> <a href="https://nicolorisitano82.github.io/xipper/it/zip-per-windows-da-mac/">ZIP dal Mac che su Windows si vedono puliti</a> <a href="https://nicolorisitano82.github.io/xipper/it/alternativa-utility-archivio/">Un&#x27;alternativa gratuita a Utility Archivio per Mac</a> <a href="https://nicolorisitano82.github.io/xipper/it/riparare-zip-danneggiato/">Riparare archivi danneggiati su Mac</a> <a href="https://nicolorisitano82.github.io/xipper/it/montare-zip-come-disco/">Montare un archivio come volume nel Finder</a> <a href="https://nicolorisitano82.github.io/xipper/it/archivio-cifrato-accesso-cartelle/">Un archivio cifrato, una vista diversa per ogni persona</a> <a href="https://nicolorisitano82.github.io/xipper/it/aprire-xiz-windows/">Aprire gli archivi XIZ su Windows</a> <a href="https://nicolorisitano82.github.io/xipper/it/archiviatore-riga-di-comando-mcp/">Un archiviatore per script e agenti IA</a> <a href="https://nicolorisitano82.github.io/xipper/it/convertire-bam-cram-mac/">File di genomica su Mac: BAM, CRAM e indici</a> <a href="https://nicolorisitano82.github.io/xipper/it/comprimere-file-mac/">Comprimere file su Mac, in ogni formato</a> <a href="https://nicolorisitano82.github.io/xipper/it/xipper-forensic/">Xipper Forensic</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

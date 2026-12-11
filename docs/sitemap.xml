@@ -130,4 +130,14 @@
     <xhtml:link rel="alternate" hreflang="it" href="https://nicolorisitano82.github.io/xipper/it/comprimere-file-mac/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://nicolorisitano82.github.io/xipper/compress-files-mac/"/>
   </url>
+  <url><loc>https://nicolorisitano82.github.io/xipper/xipper-forensic/</loc><lastmod>2026-12-11</lastmod><priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://nicolorisitano82.github.io/xipper/xipper-forensic/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://nicolorisitano82.github.io/xipper/it/xipper-forensic/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://nicolorisitano82.github.io/xipper/xipper-forensic/"/>
+  </url>
+  <url><loc>https://nicolorisitano82.github.io/xipper/it/xipper-forensic/</loc><lastmod>2026-12-11</lastmod><priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://nicolorisitano82.github.io/xipper/xipper-forensic/"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://nicolorisitano82.github.io/xipper/it/xipper-forensic/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://nicolorisitano82.github.io/xipper/xipper-forensic/"/>
+  </url>
 </urlset>

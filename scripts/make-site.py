@@ -664,6 +664,85 @@ PAGES = {
             ],
         ),
     },
+    "xipper-forensic": {
+        "en": dict(
+            slug="xipper-forensic",
+            title="Xipper Forensic (beta): forensic imaging on Mac",
+            description="Xipper Forensic, in beta: acquire disks, folders and images on a Mac with Apple silicon into signed forensic XIZ archives, with chain of custody and E01 export.",
+            h1="Xipper Forensic",
+            beta="Beta. Xipper Forensic is new and has been validated only on the test cases described in its validation document. Use it alongside your established tools, read VALIDAZIONE.md before a real case and report any problem on GitHub.",
+            lead="Acquire, verify and keep digital evidence on a Mac with Apple silicon. Each acquisition becomes a forensic XIZ archive that carries the hash of every block, the source hash, the case and evidence records, the map of unreadable sectors and the chain of custody, all signed. A separate app of the Xipper family, free and MIT-licensed.",
+            download=REPO + "/releases/tag/forensic-v1.0.0",
+            download_label="Download the beta",
+            sections=[
+                ("Acquisition in six steps", [("ul", [
+                    "<strong>Evidence item:</strong> number, description, model, serial number, seals found.",
+                    "<strong>Source:</strong> a whole disk or a partition read sector by sector through a small read-only helper; files and folders with a signed inventory; a raw image or an E01 (MD5 and SHA-1 checked); a Mac in recoveryOS through Share Disk.",
+                    "<strong>Options:</strong> SHA-256 always, MD5 and SHA-1 for compatibility, three read-error modes, compression, password encryption.",
+                    "<strong>Checks</strong> before starting: passed, warning (kept in the log) or blocked. The startup disk and the destination disk are refused.",
+                    "<strong>Acquisition</strong> with a disk map of unreadable sectors, pause and interruption with a reason; macOS can't mount the disk while it's read.",
+                    "<strong>Outcome:</strong> complete, complete with warnings (listed and signed) or failed, with signed JSON and PDF reports.",
+                ])]),
+                ("Signed chain of custody", [
+                    "The examiner signs with a Xipper key from the Keychain or with a certificate from the Keychain or a smart card (ECDSA P-256 or RSA). Optional RFC 3161 time-stamps, with their qualified status checked against the EU trusted list. Every hand-over adds a signed custody segment without touching the content.",
+                ]),
+                ("Delivery and export", [
+                    "<strong>Deliver a Copy</strong> prepares a copy for a recipient's key or a password, the raw image, an E01, or single files with their proof of belonging to the signed archive, plus a signed receipt. Images export as raw or E01 (checked with libewf and The Sleuth Kit).",
+                ]),
+                ("Verification without the app", [
+                    "Whoever receives the evidence can check it on Linux, Windows or macOS with <code>xiz</code>, an independent reader of the format written in C: <code>xiz forensic R01.xiz</code>. The format is documented in the <a href=\"" + REPO + "/blob/main/docs/XIZ_SPEC.md\">XIZ specification</a> (§20).",
+                ]),
+                ("What it is not", [
+                    "It doesn't analyse evidence (timelines, carving, keyword search): it produces and keeps the evidence that analysis tools read, as raw or E01. Apple silicon Macs with macOS 26 or later only, both for the acquiring Mac and for a source Mac in Share Disk.",
+                ]),
+            ],
+            faq=[
+                ("Why beta?", "It's a new tool: version 1.0 passed 13 of 13 validation test cases, but it hasn't been used on enough real cases yet. The validation document lists what was tested and what wasn't."),
+                ("Is it the same app as Xipper?", "No. Xipper Forensic is a separate app with its own version; Xipper itself has no forensic functions, but it opens, verifies and extracts forensic XIZ archives and shows their case records read-only."),
+                ("Does it prevent tampering?", "It makes tampering evident, it doesn't prevent it. Write the archive's SHA-256 and the number of hand-overs into your written record."),
+                ("Is it free?", "Yes, free and MIT-licensed, like Xipper."),
+            ],
+            related=["encrypted-archive-per-folder-access", "open-xiz-on-windows", "repair-corrupted-zip"],
+        ),
+        "it": dict(
+            slug="xipper-forensic",
+            title="Xipper Forensic (beta): acquisizione forense su Mac",
+            description="Xipper Forensic, in beta: acquisisci dischi, cartelle e immagini su Mac con Apple silicon in archivi XIZ forensi firmati, con catena di custodia ed export E01.",
+            h1="Xipper Forensic",
+            beta="Beta. Xipper Forensic è nuovo ed è stato validato solo sui casi di prova descritti nel documento di validazione. Usalo affiancato agli strumenti che già usi, leggi VALIDAZIONE.md prima di un incarico reale e segnala ogni problema su GitHub.",
+            lead="Acquisisci, verifica e custodisci evidenze digitali su un Mac con Apple silicon. Ogni acquisizione diventa un archivio XIZ forense che contiene l'hash di ogni blocco, l'hash della sorgente, i dati del caso e del reperto, la mappa dei settori illeggibili e la catena di custodia, tutto firmato. Un'app separata della famiglia Xipper, gratuita e con licenza MIT.",
+            download=REPO + "/releases/tag/forensic-v1.0.0",
+            download_label="Scarica la beta",
+            sections=[
+                ("L'acquisizione in sei passi", [("ul", [
+                    "<strong>Reperto:</strong> numero, descrizione, modello, numero di serie, sigilli trovati.",
+                    "<strong>Sorgente:</strong> un disco intero o una partizione letti settore per settore tramite un piccolo helper in sola lettura; file e cartelle con un inventario firmato; un'immagine raw o un E01 (con verifica di MD5 e SHA-1); un Mac in recoveryOS tramite Condividi disco.",
+                    "<strong>Opzioni:</strong> SHA-256 sempre, MD5 e SHA-1 per compatibilità, tre modalità per gli errori di lettura, compressione, cifratura con password.",
+                    "<strong>Controlli</strong> prima di partire: superato, avviso (registrato nel log) o bloccato. Il disco di avvio e quello di destinazione vengono rifiutati.",
+                    "<strong>Acquisizione</strong> con la mappa dei settori illeggibili, pausa e interruzione motivata; macOS non può montare il disco mentre viene letto.",
+                    "<strong>Esito:</strong> completa, completa con avvisi (elencati e firmati) o fallita, con report JSON e PDF firmati.",
+                ])]),
+                ("Catena di custodia firmata", [
+                    "L'operatore firma con una chiave Xipper nel Portachiavi o con un certificato del Portachiavi o di una smart card (ECDSA P-256 o RSA). Marche temporali RFC 3161 opzionali, con lo stato qualificato verificato sull'elenco di fiducia UE (per l'Italia, AgID). Ogni passaggio di mano aggiunge un segmento di custodia firmato senza toccare il contenuto.",
+                ]),
+                ("Consegna ed esportazione", [
+                    "<strong>Consegna una copia</strong> prepara una copia per la chiave di un destinatario o con una password, l'immagine raw, un E01 o singoli file con la prova di appartenenza all'archivio firmato, più una ricevuta firmata. Le immagini si esportano raw o E01 (verificati con libewf e The Sleuth Kit).",
+                ]),
+                ("Verifica senza l'app", [
+                    "Chi riceve l'evidenza può controllarla su Linux, Windows o macOS con <code>xiz</code>, un lettore indipendente del formato scritto in C: <code>xiz forensic R01.xiz</code>. Il formato è descritto nella <a href=\"" + REPO + "/blob/main/docs/XIZ_SPEC.md\">specifica XIZ</a> (§20).",
+                ]),
+                ("Cosa non è", [
+                    "Non analizza le evidenze (timeline, carving, ricerca per parole chiave): produce e custodisce l'evidenza che gli strumenti di analisi leggono, in raw o E01. Solo Mac con Apple silicon e macOS 26 o successivo, sia per il Mac che acquisisce sia per un Mac sorgente in Condividi disco.",
+                ]),
+            ],
+            faq=[
+                ("Perché beta?", "È uno strumento nuovo: la versione 1.0 ha superato 13 casi di prova su 13 della validazione, ma non è ancora stata usata su abbastanza casi reali. Il documento di validazione elenca cosa è stato provato e cosa no."),
+                ("È la stessa app di Xipper?", "No. Xipper Forensic è un'app separata con la sua versione; Xipper non ha funzioni forensi, ma apre, verifica ed estrae gli archivi XIZ forensi e ne mostra i dati del caso in sola lettura."),
+                ("Impedisce le manomissioni?", "Le rende evidenti, non le impedisce. Scrivi nel verbale lo SHA-256 dell'archivio e il numero di passaggi di mano."),
+                ("È gratuito?", "Sì, gratuito e con licenza MIT, come Xipper."),
+            ],
+        ),
+    },
 }
 
 HOME_FAQ = {
@@ -728,6 +807,25 @@ def software_ld(lang):
         "inLanguage": ["en", "it", "de", "fr", "es", "ja", "zh-Hans"],
         "description": "Native archiver for macOS on Apple Silicon: ZIP, 7z, tar, RAR, Apple Archive and XIZ, with editing in place, PAR2 repair, mounting as volumes, a CLI and an MCP server.",
         "sameAs": [REPO],
+    }
+
+
+def forensic_ld():
+    return {
+        "@type": "SoftwareApplication",
+        "@id": BASE + "xipper-forensic/#app",
+        "name": "Xipper Forensic",
+        "applicationCategory": "SecurityApplication",
+        "applicationSubCategory": "Digital forensics",
+        "operatingSystem": "macOS 26 or later (Apple Silicon)",
+        "softwareVersion": "1.0.0 (beta)",
+        "downloadUrl": REPO + "/releases/tag/forensic-v1.0.0",
+        "url": BASE + "xipper-forensic/",
+        "license": "https://opensource.org/licenses/MIT",
+        "isAccessibleForFree": True,
+        "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"},
+        "author": {"@type": "Person", "name": "Nicolò Risitano", "url": "https://github.com/nicolorisitano82"},
+        "isRelatedTo": {"@id": BASE + "#app"},
     }
 
 
@@ -798,6 +896,9 @@ EXTRA_CSS = """<style>
   .guides-list small { display: block; color: var(--muted); margin-top: 4px; font-size: 13px; line-height: 1.4; }
   .ctabox { margin: 48px 0; padding: 24px; border-radius: 16px; background: var(--accent-soft); }
   .ctabox p { margin: 0 0 14px; }
+  .badge { display: inline-block; vertical-align: middle; font-size: 14px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+           padding: 4px 10px; border-radius: 999px; background: #ffb020; color: #1d1300; margin-left: 8px; }
+  .beta { border: 1px solid #ffb020; border-radius: 12px; padding: 12px 16px; background: rgba(255, 176, 32, .12); font-size: 15px !important; }
 </style>"""
 
 
@@ -865,10 +966,13 @@ def guide_page(key, lang):
                   "x-default": url("en", PAGES[key]["en"]["slug"])}
     related = PAGES[key]["en"]["related"]
     u = UI[lang]
+    dl, dl_label = p.get("download", DOWNLOAD), p.get("download_label", u["download"])
+    beta = f'<p class="beta"><strong>{esc(p["beta"].split(". ", 1)[0])}.</strong> {esc(p["beta"].split(". ", 1)[1])}</p>' if p.get("beta") else ""
     graph = [
-        software_ld(lang),
+        forensic_ld() if key == "xipper-forensic" else software_ld(lang),
         {"@type": "WebPage", "@id": canonical, "url": canonical, "name": p["title"], "description": p["description"],
-         "inLanguage": lang, "dateModified": TODAY, "about": {"@id": BASE + "#app"}, "isPartOf": {"@id": BASE + "#site"}},
+         "inLanguage": lang, "dateModified": TODAY,
+         "about": {"@id": BASE + ("xipper-forensic/#app" if key == "xipper-forensic" else "#app")}, "isPartOf": {"@id": BASE + "#site"}},
         {"@type": "BreadcrumbList", "itemListElement": [
             {"@type": "ListItem", "position": 1, "name": "Xipper", "item": url(lang)},
             {"@type": "ListItem", "position": 2, "name": p["h1"], "item": canonical}]},
@@ -891,16 +995,17 @@ def guide_page(key, lang):
   <div class="wrap guide">
     <nav class="crumbs" aria-label="Breadcrumb"><a href="{url(lang)}">Xipper</a> › {esc(p["h1"])} · <a href="{alternates[other]}" hreflang="{other}" lang="{other}">{u["other"]}</a></nav>
     <article>
-      <h1>{esc(p["h1"])}</h1>
+      <h1>{esc(p["h1"])}{' <span class="badge">beta</span>' if p.get("beta") else ""}</h1>
+      {beta}
       <p class="lead">{p["lead"]}</p>
       <div class="cta">
-        <a class="btn primary" href="{DOWNLOAD}">{u["download"]}</a>
+        <a class="btn primary" href="{dl}">{dl_label}</a>
         <a class="btn" href="{REPO}">GitHub</a>
       </div>
 {render_sections(p["sections"])}
 {faq_html(lang, p["faq"])}
     </article>
-    <div class="ctabox"><p>{u["cta_text"]} macOS 26+, M1 {"or later" if lang == "en" else "o successivi"}.</p><a class="btn primary" href="{DOWNLOAD}">{u["download"]}</a></div>
+    <div class="ctabox"><p>{u["cta_text"]} macOS 26+, M1 {"or later" if lang == "en" else "o successivi"}.</p><a class="btn primary" href="{dl}">{dl_label}</a></div>
     <h2>{u["related"]}</h2>
 {guides_list(lang, related)}
   </div>
