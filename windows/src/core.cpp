@@ -610,6 +610,7 @@ bool build_access(const Access &a, AccessBuild &b, std::wstring &error) {
                 x.label = keep(utf8(c.label));
                 x.password = c.type == XIZ_RECIPIENT_PASSWORD ? keep(c.password) : nullptr;
                 x.public_key = c.type == XIZ_RECIPIENT_PASSWORD ? nullptr : c.key.data();
+                x.public_key_length = c.type == XIZ_RECIPIENT_PASSWORD ? 0 : c.key.size();
                 cs.push_back(x);
             }
             b.custodian_lists.push_back(cs);
@@ -628,6 +629,7 @@ bool build_access(const Access &a, AccessBuild &b, std::wstring &error) {
         } else {
             r.type = recipient_type(e.key_type);
             r.public_key = e.key.data();
+            r.public_key_length = e.key.size();
         }
         groups_of(e, r.groups, r.group_count);
         b.recipients.push_back(r);

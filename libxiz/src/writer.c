@@ -890,8 +890,8 @@ static size_t cred_len(int t) {
 }
 
 /* Writes the credential header of `t` into `h` and derives its key-encryption key. */
-static int put_credential(wbuf *h, int t, const char *password, const uint8_t *pub, uint32_t mem, uint32_t it, uint32_t par,
-                          uint8_t kek[32], xiz_error *err) {
+static int put_credential(wbuf *h, int t, const char *password, const uint8_t *pub, size_t publen, uint32_t mem, uint32_t it,
+                          uint32_t par, uint8_t kek[32], xiz_error *err) {
     if (t == XIZ_RECIPIENT_PASSWORD) {
         uint8_t salt[32];
         if (!password) return FAIL(XIZ_E_ARG, "a password recipient without a password");
@@ -901,6 +901,8 @@ static int put_credential(wbuf *h, int t, const char *password, const uint8_t *p
         return XIZ_OK;
     }
     if (!pub) return FAIL(XIZ_E_ARG, "a key recipient without a public key");
+    size_t want = t == XIZ_RECIPIENT_X25519 ? 32 : t == XIZ_RECIPIENT_XWING ? 1216 : XIZ_KEM2_PUBLIC;
+    if (publen && publen != want) return FAIL(XIZ_E_ARG, "a public key of %zu bytes for a recipient that needs %zu", publen, want);
     uint8_t id[32];
     if (t == XIZ_RECIPIENT_X25519) {
         uint8_t esk[32], epk[32], shared[32], salt[64];
@@ -1097,7 +1099,7 @@ static int setup_directory(xiz_writer *w, const xiz_writer_options *o, xiz_error
         if (r->type == XIZ_RECIPIENT_PASSWORD_FACTOR) {
             /* KEK = HKDF(Argon2id(password) ‖ factor, salt = archive_id) (§24.3) */
             uint8_t a[32], ikm[64], fid[32];
-            rc = put_credential(&h, XIZ_RECIPIENT_PASSWORD, r->password, NULL, mem, it, par, a, err);
+            rc = put_credential(&h, XIZ_RECIPIENT_PASSWORD, r->password, NULL, 0, mem, it, par, a, err);
             if (rc == XIZ_OK) {
                 sha256(r->factor, 32, fid);
                 wb_put(&h, fid, 8);
@@ -1108,7 +1110,7 @@ static int setup_directory(xiz_writer *w, const xiz_writer_options *o, xiz_error
             secure_zero(a, 32);
             secure_zero(ikm, 64);
         } else {
-            rc = put_credential(&h, r->type, r->password, r->public_key, mem, it, par, kek, err);
+            rc = put_credential(&h, r->type, r->password, r->public_key, r->public_key_length, mem, it, par, kek, err);
         }
         put_label(&h, r->label);
         put_bundle(&b, r->groups, r->group_count, ng, (const uint8_t(*)[32])gk);
@@ -1143,7 +1145,7 @@ static int setup_directory(xiz_writer *w, const xiz_writer_options *o, xiz_error
             wb_u8(&sh, (uint8_t)(c + 1));
             uint8_t type = cu->type == XIZ_RECIPIENT_XWING ? 7 : cu->type == XIZ_RECIPIENT_KEM ? 11 : 5;
             if (type == 5) wb_u8(&sh, cu->type == XIZ_RECIPIENT_PASSWORD ? 1 : 2);
-            rc = put_credential(&sh, cu->type, cu->password, cu->public_key, mem, it, par, kek, err);
+            rc = put_credential(&sh, cu->type, cu->password, cu->public_key, cu->public_key_length, mem, it, par, kek, err);
             put_label(&sh, cu->label);
             if (rc == XIZ_OK) rc = put_box(&blk, sbb, type, &sh, kek, shares[c], 32, err);
             wb_free(&sh);

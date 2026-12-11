@@ -526,6 +526,8 @@ typedef struct xiz_recipient {
     const uint8_t *factor;          /* PASSWORD_FACTOR: 32 bytes */
     const uint16_t *groups;         /* the groups it opens; NULL: every group */
     size_t group_count;
+    size_t public_key_length;       /* bytes at public_key (32, 1216 or 1601 for its type); 0: not checked
+                                       (older callers), set it so a key of another type is refused */
 } xiz_recipient;
 
 typedef struct xiz_custodian {      /* one share of a threshold: PASSWORD, X25519, XWING or KEM */
@@ -533,6 +535,7 @@ typedef struct xiz_custodian {      /* one share of a threshold: PASSWORD, X2551
     const char *label;
     const char *password;
     const uint8_t *public_key;
+    size_t public_key_length;       /* as in xiz_recipient */
 } xiz_custodian;
 
 typedef struct xiz_threshold {      /* k of n custodians together (Shamir, §13.3) */

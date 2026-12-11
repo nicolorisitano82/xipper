@@ -13,10 +13,10 @@
 | 3 | La spec non diceva nulla sul controllo all-zero | concern (spec) | **corretto**: §26.1 |
 | 4 | Con un ct_length incoerente con la lunghezza della stanza, l'archivio può essere rifiutato, mentre la spec prometteva il rifiuto della sola stanza. C e Swift si comportano allo stesso modo | concern (spec) | **spec precisata**: la promessa vale solo per un ct_length coerente; altrimenti la stanza è malformata (§6.2) |
 | 5 | Le KEK in `kk.keks` venivano liberate senza azzerarle | hardening | **corretto** (`keys.c`) |
-| 6 | Swift: seed, output SHAKE e segreti intermedi in `[UInt8]` non azzerati | hardening | aperto: Swift non garantisce l'azzeramento degli array; vale anche per le altre chiavi |
+| 6 | Swift: seed, output SHAKE e segreti intermedi in `[UInt8]` non azzerati | hardening | **corretto** (`memset_s` su stato Keccak, espansione, seed generato, digest del combinatore). Le copie interne di CryptoKit e il seed conservato nella chiave restano fuori dal nostro controllo |
 | 7 | Testi chiave non canonici: bit di coda e `+` `/` accettati; il C accettava un segreto KEM con un carattere in più | hardening | **corretto**: solo base64url canonico, in C (`b64_canonical`) e in Swift (`Base64URL.decode`, per tutti i testi) |
-| 8 | `xiz_recipient.public_key` non ha un campo lunghezza (con un tipo sbagliato si leggono byte oltre il buffer) | hardening (API) | aperto: è documentato che la chiave deve avere la lunghezza del suo tipo; un campo lunghezza cambierebbe l'ABI |
-| 9 | Mancavano un vettore di prova fisso, un test sui punti di ordine basso e il fuzzer con identità KEM | test | **vettore e ordine basso aggiunti** (Swift e C, stesso vettore); fuzzer aperto |
+| 8 | `xiz_recipient.public_key` non ha un campo lunghezza (con un tipo sbagliato si leggono byte oltre il buffer) | hardening (API) | **corretto**: `public_key_length` in `xiz_recipient` e `xiz_custodian` (in coda; 0 = non controllato, per i chiamanti esistenti); il writer rifiuta una lunghezza diversa da quella del tipo; l'app Windows lo imposta |
+| 9 | Mancavano un vettore di prova fisso, un test sui punti di ordine basso e il fuzzer con identità KEM | test | **corretto**: vettore e ordine basso in Swift e C; `fuzz_open` apre anche con identità X25519, X-Wing e kem 2 (`XIZ_FUZZ_IDENTITIES`), 5 minuti puliti sul corpus delle fixture. I falsi positivi `-fsanitize=function` sulle vtable di BearSSL sono esclusi |
 | 10 | Il commento "same 32-byte seed" in un test non corrispondeva al codice | test | **corretto** |
 | 11 | `xipper info` diceva "X-Wing" anche per kem 2; il commento di `xiz_parse_secret` non citava KEM-1 | minore | **corretto** |
 
@@ -39,10 +39,13 @@
   - encap in C → decap in Swift e viceversa;
   - un archivio di libxiz si apre con `xipper`.
 
+## Seguito (11/12/2026)
+
+- **X-Wing (tipi 6 e 7)**: verificato che anche CryptoKit (`XWingMLKEM768X25519`) rifiuta un ct_X o un pk_X di ordine basso (errore -7). Ora libxiz fa lo stesso in `xwing_decap` e `xwing_encap`; test in `security.c` e regola in spec §17.
+
 ## Non verificato
 
 - La prova formale del combiner con ML-KEM-1024.
 - I vettori NIST di mlkem-native a 1024.
 - Il constant-time di CryptoKit.
-- Il comportamento di X-Wing (tipi 6 e 7) sui punti di ordine basso: anche `xwing_decap` in libxiz non fa il controllo all-zero, e va confrontato con CryptoKit.
 - L'app Windows, se non attraverso libxiz.

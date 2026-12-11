@@ -39,7 +39,7 @@ Dove spec e riferimento Swift non coincidono, o la spec è ambigua, è annotato 
 | 1.12: firme ibride Ed25519 + ML-DSA-65 (§22) | verifica completa |
 | 1.13: firme Secure Enclave, P-256 + ML-DSA-65 (§23) | verifica completa (algoritmo 5) |
 | 1.14: commitment delle chiavi (stanza 9), password con secondo fattore (stanza 8) (§24) | lettura completa: ogni chiave aperta è confrontata col commitment, un archivio ≥ 1.14 senza commitment è rifiutato; `--factor` con `XIZ-FACTOR-1-…`. Password NFC: vedi Limiti noti |
-| 1.15: destinatari e custodi KEM (stanze 10 e 11, kem 2 = ML-KEM-1024 + X25519), firme composite (algoritmo 6) (§26) | lettura e scrittura KEM: `--identity` con `XIZ-SECRET-KEY-KEM-1-…`, `XIZ_RECIPIENT_KEM`, `xiz_generate_identity(2, …)`; kem sconosciuto saltato e indicato, `ct_length` sbagliato rifiuta la stanza. Firme composite: verifica di Ed25519, ECDSA/RSA + X.509, P-256, ML-DSA-65, ML-DSA-87; componenti sconosciuti riportati (`unknown_components`) |
+| 1.15: destinatari e custodi KEM (stanze 10 e 11, kem 2 = ML-KEM-1024 + X25519), firme composite (algoritmo 6) (§26) | lettura e scrittura KEM: `--identity` con `XIZ-SECRET-KEY-KEM-1-…`, `XIZ_RECIPIENT_KEM` (con `public_key_length`, che il writer controlla per ogni tipo di chiave), `xiz_generate_identity(2, …)`; kem sconosciuto saltato e indicato, `ct_length` sbagliato rifiuta la stanza. Firme composite: verifica di Ed25519, ECDSA/RSA + X.509, P-256, ML-DSA-65, ML-DSA-87; componenti sconosciuti riportati (`unknown_components`) |
 | 1.10: profilo forense (§20): directory v3, blocchi forensi, segmenti di custodia, immagini | lettura e verifica (`xiz forensic`): hash firmati di ogni frame, Merkle, custodia, immagine contro lo SHA-256 della sorgente, acquisizioni logiche contro l'inventario firmato; MD5 e SHA-1 non verificati |
 
 ## Build
@@ -265,7 +265,9 @@ usa il linker C++ (CMake lo fa da solo).
   alterato, spostato su un altro gruppo, con conteggio sbagliato o tolto (CRC ricalcolato),
   fattore mancante, diverso o con id alterato; stato post-quantum (`xiz_pq_status`) di archivi con
   destinatari e custodi misti.
-- `fuzz/fuzz_open.c` (tutto il percorso di lettura su un archivio in memoria) e
+- `fuzz/fuzz_open.c` (tutto il percorso di lettura su un archivio in memoria, senza chiavi e con
+  identità X25519, X-Wing e kem 2: `XIZ_FUZZ_IDENTITIES=tests/fixtures/identity-kem2.key:…` con le
+  fixture come corpus fa aprire davvero le stanze) e
   `fuzz/fuzz_catalog.c` (parser e decodificatori singoli, prove JSON), con `fuzz/xiz.dict`.
   Prima campagna (02/11/2026, macOS, 4 worker, ASan+UBSan): 4 minuti di `fuzz_open` a partire
   dalle fixture e 3 di `fuzz_catalog` (circa 8 milioni di esecuzioni): nessun crash. È poco:

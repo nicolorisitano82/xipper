@@ -1299,6 +1299,17 @@ static void test_pq_status(const char *scratch) {
     CHECK(xiz_parse_public_key(pub_pq, strlen(pub_pq), q_pub, sizeof q_pub, &kl) == XIZ_SECRET_XWING);
     xiz_recipient pw, x, q;
     memset(&pw, 0, sizeof pw); memset(&x, 0, sizeof x); memset(&q, 0, sizeof q);
+    {   /* an X-Wing key whose X25519 part is a low-order point is refused (§17, as CryptoKit) */
+        static uint8_t weak[1216];
+        memcpy(weak, q_pub, 1216);
+        memset(weak + 1184, 0, 32);
+        xiz_recipient wq;
+        memset(&wq, 0, sizeof wq);
+        wq.type = XIZ_RECIPIENT_XWING; wq.label = "Debole"; wq.public_key = weak;
+        xiz_pq_report r0;
+        int t0;
+        CHECK(pq_archive(root, "weak.xiz", &wq, 1, NULL, &r0, &t0) < 0);
+    }
     pw.type = XIZ_RECIPIENT_PASSWORD; pw.label = "Lab"; pw.password = "p";
     x.type = XIZ_RECIPIENT_X25519; x.label = "Vecchio"; x.public_key = x_pub;
     q.type = XIZ_RECIPIENT_XWING; q.label = "Nuovo"; q.public_key = q_pub;
@@ -1545,6 +1556,15 @@ static void test_kem_writer(const char *scratch) {
         CHECK(strcmp(got, hexd) == 0);
     }
     xiz_parse_public_key(pub1, strlen(pub1), k1, sizeof k1, &kl);
+    /* a key of another type with its length given: refused before any byte past it is read */
+    {
+        static uint8_t xw[1216];
+        memcpy(xw, k1, 1216);
+        xw[0] = 2;
+        r.public_key = xw; r.public_key_length = 1216;
+        CHECK(xiz_writer_create(&w, path, &o, 1, &e) == XIZ_E_ARG);
+        r.public_key = k1; r.public_key_length = 1601;
+    }
     /* only kem 2 is written */
     k1[0] = 3;
     CHECK(xiz_writer_create(&w, path, &o, 1, &e) != XIZ_OK);

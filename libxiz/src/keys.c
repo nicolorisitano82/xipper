@@ -113,12 +113,17 @@ static int xwing_expand(const uint8_t seed[32], xwing_key *k) {
     return rc == 0;
 }
 
+/* An all-zero X25519 result (a low-order point) is refused in both directions, for X-Wing (§17) and
+ * kem 2 (§26.1), as CryptoKit does: otherwise a crafted stanza would open here and not in Xipper. */
+static const uint8_t x25519_zero[32];
+
 /* Shared secret for a 1120-byte ciphertext ct_M ‖ ct_X. A damaged ciphertext gives another secret. */
 static int xwing_decap(const xwing_key *k, const uint8_t ct[1120], uint8_t ss[32]) {
     static const uint8_t label[6] = {0x5c, 0x2e, 0x2f, 0x2f, 0x5e, 0x5c};  /* "\\.//^\\" */
     uint8_t in[32 + 32 + 32 + 32 + 6];
     if (xiz_mlkem768_dec(in, ct, k->sk_m) != 0) return 0;
     crypto_x25519(in + 32, k->sk_x, ct + XIZ_MLKEM_CIPHERTEXT);
+    if (ct_equal(in + 32, x25519_zero, 32)) { secure_zero(in, sizeof in); return 0; }
     memcpy(in + 64, ct + XIZ_MLKEM_CIPHERTEXT, 32);
     memcpy(in + 96, k->pk + XIZ_MLKEM_PUBLICKEY, 32);
     memcpy(in + 128, label, 6);
@@ -135,6 +140,7 @@ int xwing_encap(const uint8_t pk[1216], uint8_t ct[1120], uint8_t ss[32]) {
     int ok = xiz_mlkem768_enc_derand(ct, in, pk, coins) == 0;
     crypto_x25519_public_key(ct + XIZ_MLKEM_CIPHERTEXT, esk);
     crypto_x25519(in + 32, esk, pk + XIZ_MLKEM_PUBLICKEY);
+    if (ct_equal(in + 32, x25519_zero, 32)) ok = 0;
     memcpy(in + 64, ct + XIZ_MLKEM_CIPHERTEXT, 32);
     memcpy(in + 96, pk + XIZ_MLKEM_PUBLICKEY, 32);
     memcpy(in + 128, label, 6);
@@ -195,14 +201,12 @@ static void kem2_combine(const uint8_t ss_m[32], const uint8_t ss_x[32], const u
     secure_zero(in, sizeof in);
 }
 
-/* An all-zero X25519 result (a low-order point) is refused in both directions (§26.1), as CryptoKit does. */
-static const uint8_t kem2_zero[32];
 
 static int kem2_decap(const kem2_key *k, const uint8_t ct[XIZ_KEM2_CIPHERTEXT], uint8_t ss[32]) {
     uint8_t ss_m[32], ss_x[32];
     if (xiz_mlkem1024_dec(ss_m, ct, k->sk_m) != 0) return 0;
     crypto_x25519(ss_x, k->sk_x, ct + XIZ_MLKEM1024_CIPHERTEXT);
-    if (ct_equal(ss_x, kem2_zero, 32)) { secure_zero(ss_m, 32); return 0; }
+    if (ct_equal(ss_x, x25519_zero, 32)) { secure_zero(ss_m, 32); return 0; }
     kem2_combine(ss_m, ss_x, ct + XIZ_MLKEM1024_CIPHERTEXT, k->pk + 1 + XIZ_MLKEM1024_PUBLICKEY, ss);
     secure_zero(ss_m, 32);
     secure_zero(ss_x, 32);
@@ -216,7 +220,7 @@ int kem2_encap(const uint8_t pk[XIZ_KEM2_PUBLIC], uint8_t ct[XIZ_KEM2_CIPHERTEXT
     int ok = xiz_mlkem1024_enc_derand(ct, ss_m, pk + 1, coins) == 0;
     crypto_x25519_public_key(ct + XIZ_MLKEM1024_CIPHERTEXT, esk);
     crypto_x25519(ss_x, esk, pk + 1 + XIZ_MLKEM1024_PUBLICKEY);
-    if (ct_equal(ss_x, kem2_zero, 32)) ok = 0;
+    if (ct_equal(ss_x, x25519_zero, 32)) ok = 0;
     kem2_combine(ss_m, ss_x, ct + XIZ_MLKEM1024_CIPHERTEXT, pk + 1 + XIZ_MLKEM1024_PUBLICKEY, ss);
     secure_zero(coins, 32);
     secure_zero(esk, 32);

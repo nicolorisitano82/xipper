@@ -153,10 +153,12 @@ endif()
 
 set(XIZ_SAN_FLAGS)
 if(XIZ_FUZZ)
-  # Coverage instrumentation for everything libFuzzer runs, dependencies included.
-  set(XIZ_SAN_FLAGS -fsanitize=fuzzer-no-link,address,undefined -fno-omit-frame-pointer -g)
+  # Coverage instrumentation for everything libFuzzer runs, dependencies included. BearSSL calls its
+  # hash and cipher classes through generic vtable pointers by design, which clang's
+  # -fsanitize=function (part of "undefined" since clang 17) reports on every keyed open: excluded.
+  set(XIZ_SAN_FLAGS -fsanitize=fuzzer-no-link,address,undefined -fno-sanitize=function -fno-omit-frame-pointer -g)
   foreach(dep ${XIZ_DEPS})
-    target_compile_options(${dep} PRIVATE -fsanitize=fuzzer-no-link,address,undefined)
+    target_compile_options(${dep} PRIVATE -fsanitize=fuzzer-no-link,address,undefined -fno-sanitize=function)
   endforeach()
 elseif(XIZ_SANITIZE AND CMAKE_BUILD_TYPE STREQUAL "Debug" AND NOT MSVC AND NOT WIN32)
   set(XIZ_SAN_FLAGS -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined)
@@ -244,7 +246,7 @@ if(XIZ_FUZZ)
     add_executable(${f} fuzz/${f}.c)
     target_link_libraries(${f} PRIVATE xiz xiz_crypto)
     target_include_directories(${f} PRIVATE src)
-    target_compile_options(${f} PRIVATE -fsanitize=fuzzer,address,undefined -g)
+    target_compile_options(${f} PRIVATE -fsanitize=fuzzer,address,undefined -fno-sanitize=function -g)
     target_link_options(${f} PRIVATE -fsanitize=fuzzer)
   endforeach()
 endif()

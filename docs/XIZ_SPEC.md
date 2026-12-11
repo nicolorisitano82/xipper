@@ -759,6 +759,9 @@ cannot be forged retroactively.
   is SHA3-256(ss_M ‖ ss_X ‖ ct_X ‖ pk_X ‖ `\.//^\`). Xipper uses CryptoKit's
   `XWingMLKEM768X25519`; libxiz (from 3.4) decapsulates with mlkem-native 2.0.0 (portable C) and
   Monocypher's X25519, and opens stanzas 6 and 7 with keys `XIZ-SECRET-KEY-PQ-1-…`.
+- An all-zero X25519 result (ct_X or pk_X a low-order point) is refused on both sides, as CryptoKit
+  does: the writer does not encapsulate to such a key, the reader leaves the stanza closed (libxiz
+  from 3.7; before, it opened what CryptoKit refused).
 
 - age (1.3+) uses the same X-Wing keys: its recipient `age1pq1…` is Bech32 (BIP 173 without the length
   limit) of the same 1216-byte public key and its identity `AGE-SECRET-KEY-PQ-1…` Bech32 of the same

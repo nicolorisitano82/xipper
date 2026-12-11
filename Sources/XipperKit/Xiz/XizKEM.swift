@@ -43,6 +43,11 @@ enum Keccak {
         let rate = 136
         var st = [UInt64](repeating: 0, count: 25)
         var msg = input
+        // The input is a seed and the state holds it: both are zeroed before returning.
+        defer {
+            msg.withUnsafeMutableBytes { _ = memset_s($0.baseAddress, $0.count, 0, $0.count) }
+            st.withUnsafeMutableBytes { _ = memset_s($0.baseAddress, $0.count, 0, $0.count) }
+        }
         msg.append(0x1F)
         while msg.count % rate != 0 { msg.append(0) }
         msg[msg.count - 1] |= 0x80
@@ -91,7 +96,8 @@ enum XizKEM {
         init(seed: [UInt8]) throws {
             guard seed.count == 32 else { throw XipperError.invalidArgument("a KEM seed is 32 bytes") }
             self.seed = seed
-            let e = Keccak.shake256(seed, count: 96)
+            var e = Keccak.shake256(seed, count: 96)
+            defer { e.withUnsafeMutableBytes { _ = memset_s($0.baseAddress, $0.count, 0, $0.count) } }
             mlkem = try MLKEM1024.PrivateKey(seedRepresentation: e[0..<64], publicKey: nil)
             x25519 = try Curve25519.KeyAgreement.PrivateKey(rawRepresentation: e[64..<96])
         }
@@ -99,6 +105,7 @@ enum XizKEM {
         static func generate() -> Kem2Key {
             var s = [UInt8](repeating: 0, count: 32)
             arc4random_buf(&s, 32)
+            defer { s.withUnsafeMutableBytes { _ = memset_s($0.baseAddress, $0.count, 0, $0.count) } }
             return try! Kem2Key(seed: s)
         }
 
@@ -125,7 +132,9 @@ enum XizKEM {
         h.update(data: ctX)
         h.update(data: pkX)
         h.update(data: kem2Label)
-        return SymmetricKey(data: Array(h.finalize()))
+        var d = Array(h.finalize())
+        defer { d.withUnsafeMutableBytes { _ = memset_s($0.baseAddress, $0.count, 0, $0.count) } }
+        return SymmetricKey(data: d)
     }
 
     /// Encapsulates to `kem ‖ key`: the ciphertext (`ct_M ‖ ct_X`) and the shared secret.
