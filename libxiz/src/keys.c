@@ -4,6 +4,7 @@
 
 #include "monocypher.h"
 #include "mlkem.h"
+#include "mlkem1024.h"
 
 static int kdf_acceptable(uint32_t mem, uint32_t it, uint32_t par) {
     return mem >= 19456 && mem <= 2097152 && it >= 1 && it <= 10 && par >= 1 && par <= 16;
@@ -155,6 +156,80 @@ int xwing_public(const uint8_t seed[32], uint8_t pk[1216]) {
     return ok;
 }
 
+/* ------------------------------------------------------------------ kem 2 (§26.1) */
+
+/* ML-KEM-1024 + X25519, built like X-Wing: seed → SHAKE-256(seed, 96) = d ‖ z ‖ sk_X; the shared
+ * secret is SHA3-256(ss_M ‖ ss_X ‖ ct_X ‖ pk_X ‖ "XIZ115-1024"). The public key carries its kem byte. */
+typedef struct {
+    uint8_t pk[XIZ_KEM2_PUBLIC];           /* 2 ‖ pk_M ‖ pk_X */
+    uint8_t sk_m[XIZ_MLKEM1024_SECRETKEY];
+    uint8_t sk_x[32];
+    uint8_t id[8];                         /* first 8 bytes of SHA-256(pk), kem byte included */
+} kem2_key;
+
+static const char kem2_label[] = "XIZ115-1024";
+
+static int kem2_expand(const uint8_t seed[32], kem2_key *k) {
+    uint8_t e[96];
+    xiz_mlkem768_shake256(e, sizeof e, seed, 32);
+    k->pk[0] = 2;
+    int rc = xiz_mlkem1024_keypair_derand(k->pk + 1, k->sk_m, e);
+    memcpy(k->sk_x, e + 64, 32);
+    crypto_x25519_public_key(k->pk + 1 + XIZ_MLKEM1024_PUBLICKEY, k->sk_x);
+    uint8_t h[32];
+    sha256(k->pk, sizeof k->pk, h);
+    memcpy(k->id, h, 8);
+    secure_zero(e, sizeof e);
+    return rc == 0;
+}
+
+static void kem2_combine(const uint8_t ss_m[32], const uint8_t ss_x[32], const uint8_t ct_x[32], const uint8_t pk_x[32],
+                         uint8_t ss[32]) {
+    uint8_t in[32 * 4 + sizeof kem2_label - 1];
+    memcpy(in, ss_m, 32);
+    memcpy(in + 32, ss_x, 32);
+    memcpy(in + 64, ct_x, 32);
+    memcpy(in + 96, pk_x, 32);
+    memcpy(in + 128, kem2_label, sizeof kem2_label - 1);
+    xiz_mlkem768_sha3_256(ss, in, sizeof in);
+    secure_zero(in, sizeof in);
+}
+
+static int kem2_decap(const kem2_key *k, const uint8_t ct[XIZ_KEM2_CIPHERTEXT], uint8_t ss[32]) {
+    uint8_t ss_m[32], ss_x[32];
+    if (xiz_mlkem1024_dec(ss_m, ct, k->sk_m) != 0) return 0;
+    crypto_x25519(ss_x, k->sk_x, ct + XIZ_MLKEM1024_CIPHERTEXT);
+    kem2_combine(ss_m, ss_x, ct + XIZ_MLKEM1024_CIPHERTEXT, k->pk + 1 + XIZ_MLKEM1024_PUBLICKEY, ss);
+    secure_zero(ss_m, 32);
+    secure_zero(ss_x, 32);
+    return 1;
+}
+
+int kem2_encap(const uint8_t pk[XIZ_KEM2_PUBLIC], uint8_t ct[XIZ_KEM2_CIPHERTEXT], uint8_t ss[32]) {
+    if (pk[0] != 2) return 0;
+    uint8_t coins[32], esk[32], ss_m[32], ss_x[32];
+    if (xiz_random(coins, 32) || xiz_random(esk, 32)) return 0;
+    int ok = xiz_mlkem1024_enc_derand(ct, ss_m, pk + 1, coins) == 0;
+    crypto_x25519_public_key(ct + XIZ_MLKEM1024_CIPHERTEXT, esk);
+    crypto_x25519(ss_x, esk, pk + 1 + XIZ_MLKEM1024_PUBLICKEY);
+    kem2_combine(ss_m, ss_x, ct + XIZ_MLKEM1024_CIPHERTEXT, pk + 1 + XIZ_MLKEM1024_PUBLICKEY, ss);
+    secure_zero(coins, 32);
+    secure_zero(esk, 32);
+    secure_zero(ss_m, 32);
+    secure_zero(ss_x, 32);
+    return ok;
+}
+
+int kem2_public(const uint8_t seed[32], uint8_t pk[XIZ_KEM2_PUBLIC]) {
+    kem2_key *k = malloc(sizeof *k);
+    if (!k) return 0;
+    int ok = kem2_expand(seed, k);
+    if (ok) memcpy(pk, k->pk, sizeof k->pk);
+    secure_zero(k, sizeof *k);
+    free(k);
+    return ok;
+}
+
 /* Shamir over GF(2^8) (§13.3): share x (1…n) of a random polynomial of degree k−1 per byte whose
  * constant term is the secret byte. */
 int shamir_split(const uint8_t secret[32], int k, int n, uint8_t (*shares)[32]) {
@@ -199,6 +274,32 @@ static int credential_keks(const ctx_t *c, int kind, const uint8_t *body, size_t
                 return FAIL(XIZ_E_NOMEM, "Argon2id failed (memory)");
             out->n++;
         }
+        return XIZ_OK;
+    }
+    if (kind == 4) {  /* KEM (types 10, 11): kem u8, ct_length u16, ciphertext, key id */
+        if (len < p + 3) return FAIL(XIZ_E_CORRUPT, "keys block: KEM stanza truncated");
+        int kem = body[p];
+        size_t n = (size_t)body[p + 1] | (size_t)body[p + 2] << 8;
+        if (len < p + 3 + n + 8) return FAIL(XIZ_E_CORRUPT, "keys block: KEM stanza truncated");
+        out->header = 3 + n + 8;
+        /* An unknown kem, or a known one with the wrong length: the stanza is refused, not the archive. */
+        if (kem != 2 || n != XIZ_KEM2_CIPHERTEXT || !c->opt || !c->opt->kem_identity_count) return XIZ_OK;
+        const uint8_t *ct = body + p + 3, *id = body + p + 3 + n;
+        out->keks = calloc(c->opt->kem_identity_count, 32);
+        kem2_key *k = malloc(sizeof *k);
+        if (!out->keks || !k) { free(k); return FAIL(XIZ_E_NOMEM, "out of memory"); }
+        uint8_t info[13];
+        memcpy(info, "xiz/1.15/kem", 12);
+        info[12] = (uint8_t)kem;
+        for (size_t i = 0; i < c->opt->kem_identity_count; i++) {
+            uint8_t ss[32];
+            if (!kem2_expand(c->opt->kem_identities[i], k) || memcmp(k->id, id, 8) != 0) continue;
+            if (!kem2_decap(k, ct, ss)) continue;
+            hkdf_sha256_info(ss, 32, id, 8, info, sizeof info, out->keks[out->n++], 32);
+            secure_zero(ss, 32);
+        }
+        secure_zero(k, sizeof *k);
+        free(k);
         return XIZ_OK;
     }
     if (kind == 3) {
@@ -284,7 +385,7 @@ typedef struct {
 } raw_stanza;
 
 /* Stanzas listed in xiz_get_stanza: type 1 without a directory, 2–8 with one, 9 (commitment) in both. */
-static int listed_type(int has_dir, uint8_t t) { return t == 9 || (has_dir ? (t >= 2 && t <= 8) : t == 1); }
+static int listed_type(int has_dir, uint8_t t) { return t == 9 || (has_dir ? (t >= 2 && t <= 11) : t == 1); }
 
 int keys_open(const uint8_t *block, size_t n, const uint8_t sb[XIZ_SUPERBLOCK], int has_dir,
               const xiz_open_options *opt, keys_opened *out, arena *ar, xiz_error *err) {
@@ -386,7 +487,7 @@ int keys_open(const uint8_t *block, size_t n, const uint8_t sb[XIZ_SUPERBLOCK], 
             out->n_stanzas++;
             continue;
         }
-        if (!has_dir || st[i].type < 2 || st[i].type > 8) continue;  /* unknown here: skipped (§6.2) */
+        if (!has_dir || st[i].type < 2 || st[i].type > 11 || st[i].type == 9) continue;  /* unknown here: skipped (§6.2) */
         out->any_known = 1;
         out->n_stanzas++;
         switch (st[i].type) {
@@ -435,12 +536,15 @@ int keys_open(const uint8_t *block, size_t n, const uint8_t sb[XIZ_SUPERBLOCK], 
         }
         case 2:
         case 3:
-        case 6: {
-            rc = credential_keks(&c, st[i].type == 2 ? 1 : st[i].type == 3 ? 2 : 3, b, len, 0, &kk, err);
+        case 6:
+        case 10: {
+            rc = credential_keks(&c, st[i].type == 2 ? 1 : st[i].type == 3 ? 2 : st[i].type == 6 ? 3 : 4, b, len, 0, &kk, err);
             if (rc) break;
             size_t end = 0;
             if ((rc = label_end(b, len, kk.header, &end, err))) break;
             si->label = label_dup(ar, b, kk.header);
+            si->classical = st[i].type == 3;
+            if (st[i].type == 10) si->kem = b[0];
             for (size_t k = 0; k < kk.n && !si->opened; k++) {
                 if (open_box(&c, st[i].type, b, len, end, kk.keks[k], plain, &plain_len)) {
                     si->opened = 1;
@@ -460,17 +564,20 @@ int keys_open(const uint8_t *block, size_t n, const uint8_t sb[XIZ_SUPERBLOCK], 
             break;
         }
         case 5:
-        case 7: {
-            /* type 5: tid, x, kind, credential; type 7: tid, x, X-Wing credential */
+        case 7:
+        case 11: {
+            /* type 5: tid, x, kind, credential; type 7: tid, x, X-Wing credential; type 11: tid, x, KEM */
             size_t cp = st[i].type == 5 ? 3 : 2;
             if (len < cp + 1) { rc = FAIL(XIZ_E_CORRUPT, "share stanza"); break; }
-            rc = credential_keks(&c, st[i].type == 5 ? b[2] : 3, b, len, cp, &kk, err);
+            rc = credential_keks(&c, st[i].type == 5 ? b[2] : st[i].type == 7 ? 3 : 4, b, len, cp, &kk, err);
+            if (st[i].type == 11) si->kem = b[2];
             if (rc) break;
             size_t end = 0;
             if ((rc = label_end(b, len, cp + kk.header, &end, err))) break;
             si->tid = b[0];
             si->x = b[1];
             si->label = label_dup(ar, b, cp + kk.header);
+            si->classical = st[i].type == 5 && b[2] == 2;
             for (size_t k = 0; k < kk.n && !si->opened; k++) {
                 if (open_box(&c, st[i].type, b, len, end, kk.keks[k], plain, &plain_len)) {
                     si->opened = 1;

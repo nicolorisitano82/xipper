@@ -585,6 +585,21 @@ Scelta del proprietario: solo le parti utili, senza calibrazione automatica né 
 - **rekey sul posto** (`Xipper.xizRekey`, `xipper rekey [--new-password] [--kdf strong]`, pulsante «Cifra di nuovo»): riscrive solo le stanze password (tipi 1, 2, 5 con password, 8 con il file chiave) che la password apre, con nuovo sale, nuovi parametri e volendo una nuova password. Stessa lunghezza, quindi blocco chiavi e resto dell'archivio invariati; le firme non coprono il blocco chiavi; il recovery record viene ricostruito. Prima di scrivere: verifica che il nuovo blocco apra le stesse chiavi. Durante la scrittura una copia del blocco vecchio sta in `archivio.xiz.keys-backup`; se il processo si interrompe, il rekey successivo la rimette a posto quando il blocco su disco non torna;
 - test: `rekeyInPlace`, `rekeyAccessArchives`, `interruptedRekeyIsRecovered`; un archivio di libxiz con Argon2id minimo, dopo il rekey, si rilegge con libxiz.
 
+### 3.6 — post-quantum, fase 0 (piano dell'11/12/2026, studio [STUDIO_XIZ_POSTQUANTUM.md](STUDIO_XIZ_POSTQUANTUM.md))
+Nessun cambio di formato; spec §25 (informativa).
+- ✅ **stato post-quantum** (anello debole: chiavi X25519, gruppi k-di-n con k custodi X25519; firme classiche e post-quantum; firme Ed25519 con la metà classica di una chiave ibrida) in XipperKit (`XizPQReport`) e libxiz (`xiz_pq_status`); si vede nell'inspector, in `xipper info [--json]`, `xiz info`, `xipper history`, nelle proprietà dell'app Windows;
+- ✅ **avvisi del writer**: foglio Accesso e `xipper create` avvisano delle chiavi X25519; «Solo post-quantum» / `--require-pq` le rifiuta;
+- ✅ **Xipper Forensic**: nuove chiavi ibride; avviso quando si firma con Ed25519 o con un certificato da solo;
+- ✅ app Windows: «Nuova identità» era già X-Wing per impostazione predefinita;
+- poi: 3.7 = XIZ 1.15 (fasi 1 e 2: ML-KEM-1024 + X25519, firma composita), 3.8 = rinnovo delle marche temporali.
+
+### 3.7 — post-quantum, fasi 1 e 2: XIZ 1.15 (11/12/2026, spec §26)
+- ✅ **destinatari e custodi KEM** (stanze 10 e 11, registro dei kem): kem 2 = ML-KEM-1024 + X25519, livello NIST 5. Chiavi `xizkem1…` / `XIZ-SECRET-KEY-KEM-1-…`; `xipper keygen --pq --level 5`, Impostazioni › Chiavi «Post-quantum, livello alto»; kem sconosciuto saltato e indicato («aggiorna Xipper»), `ct_length` sbagliato rifiuta la sola stanza;
+- ✅ **firma composita** (algoritmo 6, registro dei componenti): Ed25519 + ML-DSA-87 (`xizsigc1…`), valida solo se tutti i componenti lo sono e almeno uno è post-quantum; la metà Ed25519 usata da sola è segnalata come per le chiavi ibride;
+- ✅ **libxiz**: legge e scrive kem 2 (mlkem-native a 1024), verifica l'algoritmo 6 (mldsa-native a 87, solo verifica), `xiz info` / `xiz history` nominano stanze e componenti;
+- ✅ **Windows**: «Livello alto» in «Nuova chiave», `/keygen NOME /pq-high`, destinatari, custodi e credenziali kem 2, componenti delle firme;
+- da fare: firma composita con certificato o smart card + ML-DSA, e con ML-DSA-87 nel Secure Enclave; kem 3 (Secure Enclave) riservato; revisione esterna del combinatore del kem 2 prima di congelare la 1.15.
+
 ### xipper-forensic (prodotto separato, dalla 3.1 prevista in origine)
 
 **Decisione del 10/11/2026:** il forense è un **prodotto derivato e separato, `xipper-forensic`**, che fa parte della famiglia Xipper. Ha una sua app con un'interfaccia pensata solo per questo lavoro: caso, dispositivo, acquisizione, verifica e catena di custodia, non il browser di archivi. Condivide con Xipper XipperKit e il formato XIZ; l'app Xipper resta un archiviatore e non mostra funzioni forensi.

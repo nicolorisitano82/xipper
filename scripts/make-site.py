@@ -412,9 +412,10 @@ PAGES = {
             lead="With ZIP or 7z, whoever has the password sees everything. XIZ, Xipper's open format, lets you give each person access to their own folders only — the other folders don't even show up.",
             sections=[
                 ("What XIZ can do", [("ul", [
-                    "<strong>Per-folder access:</strong> several recipients, each with a password or a public key (X25519 or post-quantum X-Wing). Keys live in the Keychain and unlock with Touch ID.",
+                    "<strong>Per-folder access:</strong> several recipients, each with a password or a public key (X25519, post-quantum X-Wing or, from Xipper 3.7, ML-KEM-1024 + X25519 at NIST level 5). Keys live in the Keychain and unlock with Touch ID.",
+                    "<strong>Post-quantum status:</strong> from Xipper 3.6, Xipper and the Windows app tell you whether an archive resists a future quantum computer (yes, partial or no), warn about classic keys and can refuse them.",
                     "<strong>k-of-n unlock:</strong> a folder opens only when, for example, 2 of 3 holders unlock it together (Shamir secret sharing).",
-                    "<strong>Signed history:</strong> every change is signed (Ed25519, optionally with ML-DSA-65), chained to the previous one and optionally timestamped (RFC 3161). Anyone can check it without the password.",
+                    "<strong>Signed history:</strong> every change is signed (Ed25519, optionally with ML-DSA-65 or, from Xipper 3.7, ML-DSA-87), chained to the previous one and optionally timestamped (RFC 3161). Anyone can check it without the password.",
                     "<strong>Proof of one file:</strong> prove a file belongs to a signed archive without handing over the rest (Merkle tree, RFC 6962).",
                     "<strong>Erasure:</strong> each file has its own key; destroying it makes the file unreadable in every version.",
                     "<strong>Password plus key file:</strong> an archive that opens only with both, so a stolen archive can't even be brute-forced.",
@@ -427,8 +428,9 @@ PAGES = {
                 ]),
             ],
             faq=[
-                ("Is XIZ encryption standard?", "It uses standard primitives: Argon2id, AES-256-GCM, X25519, ML-KEM-768, Ed25519 and ML-DSA-65, as described in the public specification."),
+                ("Is XIZ encryption standard?", "It uses standard primitives: Argon2id, AES-256-GCM, X25519, ML-KEM-768 and ML-KEM-1024, Ed25519, ML-DSA-65 and ML-DSA-87 (FIPS 203 and 204), as described in the public specification."),
                 ("Can a recipient tell which other folders exist?", "No. Folders a recipient can't open don't appear in their listing."),
+                ("Is XIZ safe against quantum computers?", "Passwords and post-quantum keys are: an archive recorded today stays closed for a future quantum computer. Classic X25519 keys are not, and Xipper marks them and can refuse them. From Xipper 3.7 the strongest level is ML-KEM-1024 + X25519 for keys and Ed25519 + ML-DSA-87 for signatures."),
             ],
             related=["open-xiz-on-windows", "password-protect-zip-mac", "repair-corrupted-zip"],
         ),
@@ -440,9 +442,10 @@ PAGES = {
             lead="Con ZIP o 7z chi ha la password vede tutto. XIZ, il formato aperto di Xipper, ti permette di dare a ciascuno accesso solo alle proprie cartelle: le altre non compaiono nemmeno.",
             sections=[
                 ("Cosa fa XIZ", [("ul", [
-                    "<strong>Accesso per cartella:</strong> più destinatari, ognuno con password o chiave pubblica (X25519 o X-Wing post-quantum). Le chiavi stanno nel Portachiavi e si sbloccano con Touch ID.",
+                    "<strong>Accesso per cartella:</strong> più destinatari, ognuno con password o chiave pubblica (X25519, X-Wing post-quantum o, da Xipper 3.7, ML-KEM-1024 + X25519 al livello NIST 5). Le chiavi stanno nel Portachiavi e si sbloccano con Touch ID.",
+                    "<strong>Stato post-quantum:</strong> da Xipper 3.6, Xipper e l'app Windows dicono se un archivio resiste a un futuro computer quantistico (sì, parziale o no), avvisano delle chiavi classiche e possono rifiutarle.",
                     "<strong>Sblocco k su n:</strong> una cartella si apre solo quando, per esempio, 2 custodi su 3 la sbloccano insieme (condivisione del segreto di Shamir).",
-                    "<strong>Cronologia firmata:</strong> ogni modifica è firmata (Ed25519, anche con ML-DSA-65), concatenata alla precedente e con marca temporale opzionale (RFC 3161). Chiunque la verifica senza password.",
+                    "<strong>Cronologia firmata:</strong> ogni modifica è firmata (Ed25519, anche con ML-DSA-65 o, da Xipper 3.7, ML-DSA-87), concatenata alla precedente e con marca temporale opzionale (RFC 3161). Chiunque la verifica senza password.",
                     "<strong>Prova di un file:</strong> dimostri che un file appartiene a un archivio firmato senza consegnare il resto (albero di Merkle, RFC 6962).",
                     "<strong>Cancellazione:</strong> ogni file ha la sua chiave; distruggerla rende il file illeggibile in tutte le versioni.",
                     "<strong>Password più file chiave:</strong> un archivio che si apre solo con entrambi, così chi lo ruba non può nemmeno tentare le password.",
@@ -455,8 +458,9 @@ PAGES = {
                 ]),
             ],
             faq=[
-                ("La cifratura di XIZ è standard?", "Usa primitive standard: Argon2id, AES-256-GCM, X25519, ML-KEM-768, Ed25519 e ML-DSA-65, come descritto nella specifica pubblica."),
+                ("La cifratura di XIZ è standard?", "Usa primitive standard: Argon2id, AES-256-GCM, X25519, ML-KEM-768 e ML-KEM-1024, Ed25519, ML-DSA-65 e ML-DSA-87 (FIPS 203 e 204), come descritto nella specifica pubblica."),
                 ("Un destinatario capisce quali altre cartelle esistono?", "No. Le cartelle che non può aprire non compaiono nel suo elenco."),
+                ("XIZ è sicuro contro i computer quantistici?", "Le password e le chiavi post-quantum sì: un archivio registrato oggi resta chiuso anche per un futuro computer quantistico. Le chiavi classiche X25519 no, e Xipper le segnala e può rifiutarle. Da Xipper 3.7 il livello più alto è ML-KEM-1024 + X25519 per le chiavi ed Ed25519 + ML-DSA-87 per le firme."),
             ],
         ),
     },
@@ -1039,7 +1043,7 @@ IT_HOME = dict(
         ("Cifratura forte", "AES-256 per ZIP e 7z (con nomi cifrati), AEA per Apple Archive, Argon2id con AES-256-GCM per XIZ. Password nel Portachiavi con Touch ID."),
         ("ZIP che funzionano su Windows", "Niente <code>.DS_Store</code> né <code>__MACOSX</code>, nomi NFC e, su richiesta, nessun nome che Windows non sa estrarre."),
         ("Integrato in macOS", "Estensione del Finder, Azioni rapide, anteprime Quick Look e miniature, Comandi Rapidi, avanzamento nel Dock e icona nella barra dei menu."),
-        ("XIZ per i dati riservati", "Il formato aperto di Xipper: accesso per cartella, sblocco k su n, cronologia firmata, prova di un file e cancellazione definitiva. Si apre anche su Windows."),
+        ("XIZ per i dati riservati", "Il formato aperto di Xipper: accesso per cartella, sblocco k su n, cronologia firmata, prova di un file e cancellazione definitiva, con chiavi e firme post-quantum (dalla 3.7 al livello NIST 5). Si apre anche su Windows."),
     ],
 )
 

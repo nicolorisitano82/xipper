@@ -879,6 +879,12 @@
     },
     "%@ · %lld firme" : {
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$lld signatures"
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "new",
@@ -8998,6 +9004,16 @@
         }
       }
     },
+    "Chi conserva una copia oggi potrà aprire con un computer quantistico quello che apre %@, che usa chiavi X25519. Per proteggerlo, cifra di nuovo l'archivio con chiavi X-Wing." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whoever keeps a copy today will be able to open, with a quantum computer, what %@ opens: it uses X25519 keys. To protect it, encrypt the archive again with X-Wing keys."
+          }
+        }
+      }
+    },
     "Chi ha l'archivio può provare password senza limiti: questa si indovina in %@ con 1000 GPU. Una frase di 6 parole resiste per miliardi di anni." : {
       "localizations" : {
         "de" : {
@@ -9080,28 +9096,28 @@
     },
     "Chi ha una copia dell'archivio può provare password molto in fretta (%@). Apri i file con la password per poterla cifrare di nuovo." : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anyone with a copy of the archive can try passwords very quickly (%@). Open the files with the password to re-encrypt it."
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wer eine Kopie des Archivs hat, kann sehr schnell Passwörter ausprobieren (%@). Öffne die Dateien mit dem Passwort, um es neu zu verschlüsseln."
           }
         },
-        "fr" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quiconque possède une copie de l'archive peut essayer des mots de passe très rapidement (%@). Ouvrez les fichiers avec le mot de passe pour la chiffrer à nouveau."
+            "value" : "Anyone with a copy of the archive can try passwords very quickly (%@). Open the files with the password to re-encrypt it."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quien tenga una copia del archivo puede probar contraseñas muy rápido (%@). Abre los archivos con la contraseña para volver a cifrarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quiconque possède une copie de l'archive peut essayer des mots de passe très rapidement (%@). Ouvrez les fichiers avec le mot de passe pour la chiffrer à nouveau."
           }
         },
         "ja" : {
@@ -9120,28 +9136,28 @@
     },
     "Chi ha una copia dell'archivio può provare password molto in fretta (%@). Cifrarla di nuovo cambia solo la chiave, non il contenuto." : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anyone with a copy of the archive can try passwords very quickly (%@). Re-encrypting changes only the key, not the content."
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wer eine Kopie des Archivs hat, kann sehr schnell Passwörter ausprobieren (%@). Neu verschlüsseln ändert nur den Schlüssel, nicht den Inhalt."
           }
         },
-        "fr" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quiconque possède une copie de l'archive peut essayer des mots de passe très rapidement (%@). Chiffrer à nouveau ne change que la clé, pas le contenu."
+            "value" : "Anyone with a copy of the archive can try passwords very quickly (%@). Re-encrypting changes only the key, not the content."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quien tenga una copia del archivo puede probar contraseñas muy rápido (%@). Volver a cifrar solo cambia la clave, no el contenido."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quiconque possède une copie de l'archive peut essayer des mots de passe très rapidement (%@). Chiffrer à nouveau ne change que la clé, pas le contenu."
           }
         },
         "ja" : {
@@ -9355,6 +9371,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "他人要向你发送 XIZ 归档，需要使用你的公钥：只有你能打开发给你的文件夹。后量子身份（xizpq1…）也能抵御未来的量子计算机；发送者需要 Xipper 3.0 或更高版本。传统身份（xizpk1…）适用于所有版本。"
+          }
+        }
+      }
+    },
+    "Chiave classica: un computer quantistico potrebbe aprire quello che apre" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Classical key: a quantum computer could open what it opens"
           }
         }
       }
@@ -9881,28 +9907,28 @@
     },
     "Cifra di nuovo" : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Re-encrypt"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Neu verschlüsseln"
           }
         },
-        "fr" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chiffrer à nouveau"
+            "value" : "Re-encrypt"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Volver a cifrar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chiffrer à nouveau"
           }
         },
         "ja" : {
@@ -10041,28 +10067,28 @@
     },
     "Cifratura…" : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Encrypting…"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Verschlüsseln…"
           }
         },
-        "fr" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chiffrement…"
+            "value" : "Encrypting…"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cifrando…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chiffrement…"
           }
         },
         "ja" : {
@@ -17795,6 +17821,16 @@
         }
       }
     },
+    "Firma classica: un computer quantistico potrebbe falsificarla" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Classical signature: a quantum computer could forge it"
+          }
+        }
+      }
+    },
     "Firma con" : {
       "localizations" : {
         "de" : {
@@ -18471,6 +18507,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用此版本不认识的算法签名：未验证。请更新 Xipper。"
+          }
+        }
+      }
+    },
+    "Firmata solo con la metà Ed25519 di una chiave ibrida, senza la parte post-quantum: non è una firma post-quantum di quella chiave." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signed with only the Ed25519 half of a hybrid key, without the post-quantum part: not a post-quantum signature of that key."
           }
         }
       }
@@ -22671,28 +22717,28 @@
     },
     "La password di questo archivio è protetta da parametri deboli" : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This archive's password is protected by weak parameters"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Das Passwort dieses Archivs ist mit schwachen Parametern geschützt"
           }
         },
-        "fr" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le mot de passe de cette archive est protégé par des paramètres faibles"
+            "value" : "This archive's password is protected by weak parameters"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "La contraseña de este archivo está protegida con parámetros débiles"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le mot de passe de cette archive est protégé par des paramètres faibles"
           }
         },
         "ja" : {
@@ -23755,6 +23801,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "MB/秒"
+          }
+        }
+      }
+    },
+    "ML-KEM-1024" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ML-KEM-1024"
           }
         }
       }
@@ -26371,6 +26427,16 @@
         }
       }
     },
+    "Non post-quantum: %@ usa chiavi X25519. Chi conserva una copia dell'archivio potrà aprire con un computer quantistico quello che queste chiavi aprono. Meglio chiavi X-Wing (xizpq1…)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not post-quantum: %@ uses X25519 keys. Whoever keeps a copy of the archive will be able to open, with a quantum computer, what these keys open. X-Wing keys (xizpq1…) are better."
+          }
+        }
+      }
+    },
     "Non potrai più firmare con questa chiave; le firme già fatte restano valide." : {
       "localizations" : {
         "de" : {
@@ -26733,28 +26799,28 @@
     },
     "Non è stato possibile cifrare di nuovo l'archivio." : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The archive could not be re-encrypted."
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Das Archiv konnte nicht neu verschlüsselt werden."
           }
         },
-        "fr" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossible de chiffrer à nouveau l'archive."
+            "value" : "The archive could not be re-encrypted."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se ha podido volver a cifrar el archivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de chiffrer à nouveau l'archive."
           }
         },
         "ja" : {
@@ -27291,6 +27357,16 @@
         }
       }
     },
+    "Ogni accesso è una password, un file chiave o una chiave X-Wing: resiste a un computer quantistico" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every way in is a password, a key file or an X-Wing key: it resists a quantum computer"
+          }
+        }
+      }
+    },
     "Ogni cartella riservata è cifrata con una chiave propria. Tutto il resto forma la cartella principale." : {
       "localizations" : {
         "de" : {
@@ -27373,28 +27449,28 @@
     },
     "Ogni tentativo costa circa 1 secondo e 1 GB di memoria, anche a chi apre l'archivio. Aiuta poco: una buona password conta molto di più." : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Each attempt costs about 1 second and 1 GB of memory, also for whoever opens the archive. It helps little: a good password matters much more."
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Jeder Versuch kostet etwa 1 Sekunde und 1 GB Speicher, auch beim Öffnen des Archivs. Es hilft wenig: Ein gutes Passwort zählt viel mehr."
           }
         },
-        "fr" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chaque essai coûte environ 1 seconde et 1 Go de mémoire, y compris pour qui ouvre l'archive. Cela aide peu : un bon mot de passe compte bien plus."
+            "value" : "Each attempt costs about 1 second and 1 GB of memory, also for whoever opens the archive. It helps little: a good password matters much more."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cada intento cuesta alrededor de 1 segundo y 1 GB de memoria, también para quien abre el archivo. Ayuda poco: una buena contraseña importa mucho más."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque essai coûte environ 1 seconde et 1 Go de mémoire, y compris pour qui ouvre l'archive. Cela aide peu : un bon mot de passe compte bien plus."
           }
         },
         "ja" : {
@@ -27967,6 +28043,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "部分文件已只存在于新归档中：请继续以完成它。原文件已无法单独打开。"
+          }
+        }
+      }
+    },
+    "Parziale" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partial"
           }
         }
       }
@@ -28977,6 +29063,16 @@
         }
       }
     },
+    "Post-quantum" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Post-quantum"
+          }
+        }
+      }
+    },
     "Post-quantum (consigliata)" : {
       "localizations" : {
         "de" : {
@@ -29013,6 +29109,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "后量子（推荐）"
+          }
+        }
+      }
+    },
+    "Post-quantum, livello alto (ML-DSA-87, Xipper 3.7)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Post-Quantum, High Level (ML-DSA-87, Xipper 3.7)"
+          }
+        }
+      }
+    },
+    "Post-quantum, livello alto (ML-KEM-1024, Xipper 3.7)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Post-Quantum, High Level (ML-KEM-1024, Xipper 3.7)"
+          }
+        }
+      }
+    },
+    "Post-quantum, livello alto (XIZ 1.15)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Post-quantum, high level (XIZ 1.15)"
+          }
+        }
+      }
+    },
+    "Post-quantum, livello alto: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Post-quantum, high level: %@"
           }
         }
       }
@@ -29499,28 +29635,28 @@
     },
     "Protezione più lenta da forzare" : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Slower to Crack"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Schwerer zu knacken (langsamer)"
           }
         },
-        "fr" : {
+        "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Plus lent à forcer"
+            "value" : "Slower to Crack"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Más lenta de forzar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus lent à forcer"
           }
         },
         "ja" : {
@@ -30653,6 +30789,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "冗余"
+          }
+        }
+      }
+    },
+    "Rifiuta le chiavi X25519: ogni accesso deve essere una password o una chiave X-Wing, così l'archivio resiste a un computer quantistico." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refuse X25519 keys: every way in must be a password or an X-Wing key, so the archive resists a quantum computer."
           }
         }
       }
@@ -34064,6 +34210,26 @@
         }
       }
     },
+    "Solo post-quantum" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Post-Quantum Only"
+          }
+        }
+      }
+    },
+    "Solo post-quantum: %@ usa chiavi X25519. Usa chiavi X-Wing (xizpq1…) o una password." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Post-quantum only: %@ uses X25519 keys. Use X-Wing keys (xizpq1…) or a password."
+          }
+        }
+      }
+    },
     "Sostituisci" : {
       "localizations" : {
         "de" : {
@@ -37056,6 +37222,16 @@
         }
       }
     },
+    "X25519" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "X25519"
+          }
+        }
+      }
+    },
     "XIZ" : {
       "localizations" : {
         "de" : {
@@ -39603,6 +39779,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "后量子"
+          }
+        }
+      }
+    },
+    "post-quantum, livello alto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "post-quantum, high level"
           }
         }
       }

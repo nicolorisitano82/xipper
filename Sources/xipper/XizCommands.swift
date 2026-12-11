@@ -4,16 +4,22 @@ import Foundation
 import XipperKit
 
 let xizUsage = """
-  keygen  [--signing] [--pq | --secure-enclave] -o FILE | --keychain NAME
+  keygen  [--signing] [--pq [--level 5] | --secure-enclave] -o FILE | --keychain NAME
                                   new XIZ identity (X25519, to receive archives; --pq: X-Wing,
                                   ML-KEM-768 + X25519, post-quantum, XIZ 1.7) or signing key
                                   (--signing: Ed25519; with --pq hybrid Ed25519 + ML-DSA-65,
-                                  post-quantum, XIZ 1.12, read by Xipper 3.2+): the secret goes to
+                                  post-quantum, XIZ 1.12, read by Xipper 3.2+). --pq --level 5: the
+                                  high level, XIZ 1.15, read by Xipper 3.7+ (ML-KEM-1024 + X25519,
+                                  xizkem1…; signing: Ed25519 + ML-DSA-87, xizsigc1…): the secret goes to
                                   FILE (mode 600) or to the login Keychain under NAME (shared with
                                   the app); prints the public key. --signing --secure-enclave: a key
                                   made and kept in this Mac's Secure Enclave (P-256 + ML-DSA-65,
                                   XIZ 1.13, read by Xipper 3.3+): it cannot be copied and is lost
                                   with the Mac
+  info    [--json] <archive.xiz>  who can open it (recipients, custodians, key files), password
+                                  parameters, signatures and the post-quantum status: "complete"
+                                  (every path X-Wing or a password), "partial" or "classical" (X25519
+                                  paths a quantum computer opens, listed); no password needed
   history <archive.xiz|.aar>      signed changes of an XIZ archive: signer, time, checks, time-stamp;
                                   for a signed Apple Archive, --aea-pem FILE writes the key for `aea -sign-pub`
   erase   [options] <archive.xiz> <path>...
@@ -26,7 +32,9 @@ let xizUsage = """
                                   checks a proof against the file: no archive, no password needed
 
 XIZ access and signatures (create, edit, and everything that opens an archive):
-      --access POLICY.json   create: access groups, recipients, custodians (docs/XIZ_SPEC.md §13)
+      --access POLICY.json   create: access groups, recipients, custodians (docs/XIZ_SPEC.md §13);
+                             warns about X25519 keys (not post-quantum)
+      --require-pq           create: refuse X25519 recipients and custodians (post-quantum only)
       --identity FILE        an XIZ identity to open archives with (repeatable); keychain:NAME takes
                              it from the Keychain, keychain:* takes all of them
       --sign FILE            sign the archive (create) or the change (edit) with this signing key
@@ -139,6 +147,10 @@ XIZ access and signatures (create, edit, and everything that opens an archive):
 }
 
 @MainActor func runKeygen() -> Never {
+    let level = value("--level") ?? "3"
+    guard level == "3" || level == "5" else { fail("keygen --level is 3 (default) or 5", code: 2) }
+    let high = level == "5"
+    if high && !flag("--pq") { fail("--level 5 is for post-quantum keys: add --pq", code: 2) }
     if flag("--secure-enclave") {
         guard flag("--signing"), !flag("--pq") else { fail("--secure-enclave is for signing keys (--signing), without --pq", code: 2) }
         if let name = value("--keychain") {
@@ -147,7 +159,7 @@ XIZ access and signatures (create, edit, and everything that opens an archive):
     }
     if let name = value("--keychain") {
         do {
-            print(try XizKeychain.generate(flag("--signing") ? .signing : .identity, name: name, postQuantum: flag("--pq")))
+            print(try XizKeychain.generate(flag("--signing") ? .signing : .identity, name: name, postQuantum: flag("--pq"), highLevel: high))
             exit(0)
         } catch {
             fail("\(error)")
@@ -169,8 +181,8 @@ XIZ access and signatures (create, edit, and everything that opens an archive):
             exit(0)
         } catch { fail("\(error)") }
     }
-    let (text, publicText) = signing ? { let k = XizSigningKey(postQuantum: flag("--pq")); return (k.fileText, k.publicText) }()
-                                     : { let k = XizIdentity(postQuantum: flag("--pq")); return (k.fileText, k.publicText) }()
+    let (text, publicText) = signing ? { let k = high ? XizSigningKey.highLevel() : XizSigningKey(postQuantum: flag("--pq")); return (k.fileText, k.publicText) }()
+                                     : { let k = high ? XizIdentity.highLevel() : XizIdentity(postQuantum: flag("--pq")); return (k.fileText, k.publicText) }()
     let fd = open(out, O_WRONLY | O_CREAT | O_EXCL, 0o600)
     guard fd >= 0 else { fail("cannot create \(out)") }
     let ok = text.utf8CString.withUnsafeBufferPointer { write(fd, $0.baseAddress, $0.count - 1) == $0.count - 1 }
@@ -240,14 +252,24 @@ XIZ access and signatures (create, edit, and everything that opens an archive):
             do { try pem.write(toFile: out, atomically: true, encoding: .utf8) } catch { fail("cannot write \(out)") }
         }
         let df = ISO8601DateFormatter()
+        let downgraded = Set((try? Xipper.xizInfo(URL(fileURLWithPath: positional[0]),
+                                                  knownSigningKeys: XizKeychain.list(.signing).map(\.publicKey)))?.postQuantum.downgradedSignatures ?? [])
         var bad = false
         for s in h {
             guard s.signed else { print("#\(s.segment)  unsigned"); continue }
             let check = s.isUnknownAlgorithm ? "NOT VERIFIED" : s.valid ? (s.chained ? "OK" : "OK, chain broken") : "INVALID"
             if !s.valid || !s.chained { bad = true }
             var line = "#\(s.segment)  \(check)  \(s.label.isEmpty ? "?" : s.label)  \(s.time.map(df.string) ?? "")  \(s.publicKeyDisplay)"
-            if s.isSecureEnclave { line += "  (Secure Enclave: P-256 + ML-DSA-65)" } else if s.isPostQuantum { line += "  (Ed25519 + ML-DSA-65)" }
-            if s.isUnknownAlgorithm { line += "  (algorithm \(s.algorithm), unknown to this version: not verified)" }
+            if s.isSecureEnclave { line += "  (Secure Enclave: P-256 + ML-DSA-65)" }
+            else if s.algorithm == 6 { line += "  (" + s.components.map(XizComposite.componentName).joined(separator: " + ") + ")" }
+            else if s.isPostQuantum { line += "  (Ed25519 + ML-DSA-65)" }
+            if s.isUnknownAlgorithm {
+                line += s.unknownComponents.isEmpty ? "  (algorithm \(s.algorithm), unknown to this version: not verified)"
+                    : "  (components \(s.unknownComponents.map(String.init).joined(separator: ", ")) unknown to this version: not verified)"
+            }
+            if downgraded.contains(s.segment) {
+                line += "\n      WARNING: Ed25519 only, with the classical half of a hybrid key: not a post-quantum signature of that key"
+            }
             if let ts = s.timestamp {
                 line += "\n      time-stamp \(df.string(from: ts.time)) by \(ts.authority.isEmpty ? "?" : ts.authority)"
                     + (ts.valid ? (ts.trusted ? "" : " (authority not trusted by this Mac)") : " INVALID")
@@ -259,4 +281,61 @@ XIZ access and signatures (create, edit, and everything that opens an archive):
     } catch {
         fail("\(error)")
     }
+}
+
+@MainActor func runInfo() -> Never {
+    guard positional.count == 1 else { fail("info needs one XIZ archive", code: 2) }
+    let url = URL(fileURLWithPath: positional[0])
+    let known = XizKeychain.list(.signing).map(\.publicKey)
+    let info: XizArchiveInfo
+    do { info = try Xipper.xizInfo(url, knownSigningKeys: known) } catch { fail("\(error)") }
+    let pq = info.postQuantum
+    func kind(_ r: XizRecipientInfo) -> String {
+        switch r.kind {
+        case .password: "password"
+        case .passwordWithFactor: "password + key file"
+        case .publicKey: r.kem == 2 ? "ML-KEM-1024 + X25519 key (post-quantum, high)" : r.kem != nil ? "KEM \(r.kem!) key (unknown to this version)"
+            : r.quantumSafe ? "X-Wing key (post-quantum)" : "X25519 key"
+        case let .threshold(k, n): "\(k) of \(n) custodians"
+        case .custodian: r.quantumSafe ? "custodian" : "custodian, X25519 key"
+        }
+    }
+    if flag("--json") {
+        func rec(_ r: XizRecipientInfo) -> [String: Any] {
+            var d: [String: Any] = ["label": r.label, "kind": kind(r), "post_quantum": r.quantumSafe]
+            if case let .custodian(t, _) = r.kind { d["group"] = t }
+            return d
+        }
+        let json: [String: Any] = [
+            "encrypted": info.encrypted, "xiz_1_3": info.hasDirectory, "erasable": info.erasable, "provable": info.provable, "signed": info.signed,
+            "recipients": info.recipients.map(rec),
+            "post_quantum": ["encryption": pq.encryption.rawValue, "exposed": pq.exposed.map(rec),
+                             "signatures": ["post_quantum": pq.postQuantumSignatures, "classical": pq.classicalSignatures,
+                                            "ed25519_half_of_hybrid": pq.downgradedSignatures]],
+        ]
+        let data = try! JSONSerialization.data(withJSONObject: json, options: [.prettyPrinted, .sortedKeys])
+        print(String(decoding: data, as: UTF8.self))
+        exit(0)
+    }
+    print("encrypted: \(info.encrypted ? "yes" : "no")\(info.erasable ? ", erasable" : "")\(info.provable ? ", provable" : "")")
+    for r in info.recipients {
+        let indent = { if case .custodian = r.kind { "    " } else { "  " } }()
+        print("\(indent)\(r.label.isEmpty ? "(no label)" : r.label): \(kind(r))")
+    }
+    if let w = info.weakKDF { print("password parameters: weak (Argon2id \(w.memoryKiB / 1024) MiB, \(w.iterations) passes)") }
+    switch pq.encryption {
+    case .none: print("post-quantum: not encrypted")
+    case .complete: print("post-quantum: complete (every path is X-Wing or a password)")
+    case .partial, .classical:
+        print("post-quantum: \(pq.encryption.rawValue) — a quantum computer opens what these reach:")
+        for r in pq.exposed { print("  \(r.label.isEmpty ? "(no label)" : r.label): \(kind(r))") }
+    }
+    if info.signed {
+        let c = pq.classicalSignatures.map { "#\($0)" }.joined(separator: " ")
+        print("signatures: \(pq.postQuantumSignatures.count) post-quantum, \(pq.classicalSignatures.count) classical\(c.isEmpty ? "" : " (\(c))")")
+        for s in pq.downgradedSignatures {
+            print("  #\(s): Ed25519 only, with the classical half of a hybrid key: not a post-quantum signature of that key")
+        }
+    }
+    exit(0)
 }

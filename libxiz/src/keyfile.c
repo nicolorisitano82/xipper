@@ -90,6 +90,9 @@ static const char *find(const char *s, const char *end, const char *needle) {
     return NULL;
 }
 
+static size_t b64_decode(const char *p, const char *end, uint8_t *out, size_t cap);
+static size_t b64_encode(const uint8_t *in, size_t n, char *out, size_t cap);
+
 int xiz_parse_secret(const char *text, size_t len, uint8_t out[32]) {
     if (!text || !out) return XIZ_E_ARG;
     const char *end = text + len;
@@ -101,6 +104,14 @@ int xiz_parse_secret(const char *text, size_t len, uint8_t out[32]) {
         int pq = 0;
         if (g) return age_identity(g, le, &pq, out) ? (pq ? XIZ_SECRET_XWING : XIZ_SECRET_X25519) : XIZ_E_ARG;
         const char *p;
+        if ((p = find(line, le, "XIZ-SECRET-KEY-KEM-1-"))) {  /* kem ‖ seed (§26.1); only kem 2 here */
+            uint8_t buf[48];
+            size_t n = b64_decode(p + 21, le, buf, sizeof buf);
+            int ok = n == 33 && buf[0] == 2;
+            if (ok) memcpy(out, buf + 1, 32);
+            secure_zero(buf, sizeof buf);
+            return ok ? XIZ_SECRET_KEM2 : XIZ_E_ARG;
+        }
         if ((p = find(line, le, "XIZ-SECRET-KEY-PQ-1-")))
             return b64_32(p + 20, le, 0, out) ? XIZ_SECRET_XWING : XIZ_E_ARG;
         if ((p = find(line, le, "XIZ-SECRET-KEY-1-")))
@@ -211,6 +222,10 @@ int xiz_parse_public_key(const char *text, size_t len, uint8_t *out, size_t cap,
     if (len > 6 && !memcmp(text, "xizpk1", 6)) {
         n = b64_decode(text + 6, text + len, out, cap);
         kind = n == 32 && 6 + b64_encode(out, 32, NULL, 0) == len ? XIZ_SECRET_X25519 : 0;
+    } else if (len > 7 && !memcmp(text, "xizkem1", 7)) {  /* kem ‖ key (§26.1): kem 2, 1601 bytes */
+        if (cap < XIZ_KEM2_PUBLIC) return XIZ_E_ARG;
+        n = b64_decode(text + 7, text + len, out, cap);
+        kind = n == XIZ_KEM2_PUBLIC && out[0] == 2 && 7 + b64_encode(out, n, NULL, 0) == len ? XIZ_SECRET_KEM2 : 0;
     } else if (len > 6 && !memcmp(text, "xizpq1", 6)) {
         n = b64_decode(text + 6, text + len, out, cap);
         kind = n == 1216 && 6 + b64_encode(out, 1216, NULL, 0) == len ? XIZ_SECRET_XWING : 0;
@@ -226,6 +241,14 @@ int xiz_parse_public_key(const char *text, size_t len, uint8_t *out, size_t cap,
 }
 
 static int public_text(int kind, const uint8_t secret[32], char *pub, size_t cap) {
+    if (kind == XIZ_SECRET_KEM2) {
+        uint8_t *pk = malloc(XIZ_KEM2_PUBLIC);
+        if (!pk) return XIZ_E_NOMEM;
+        int ok = kem2_public(secret, pk) && cap >= 7 + 2135 + 1;
+        if (ok) { memcpy(pub, "xizkem1", 7); b64_encode(pk, XIZ_KEM2_PUBLIC, pub + 7, cap - 7); }
+        free(pk);
+        return ok ? XIZ_OK : XIZ_E_ARG;
+    }
     if (kind == XIZ_SECRET_XWING) {
         uint8_t *pk = malloc(1216);
         if (!pk) return XIZ_E_NOMEM;
@@ -245,7 +268,7 @@ static int public_text(int kind, const uint8_t secret[32], char *pub, size_t cap
 int xiz_public_from_secret(const char *text, size_t len, char *pub, size_t cap) {
     uint8_t s[32];
     int kind = xiz_parse_secret(text, len, s);
-    if (kind != XIZ_SECRET_X25519 && kind != XIZ_SECRET_XWING) return kind < 0 ? kind : XIZ_E_ARG;
+    if (kind != XIZ_SECRET_X25519 && kind != XIZ_SECRET_XWING && kind != XIZ_SECRET_KEM2) return kind < 0 ? kind : XIZ_E_ARG;
     int rc = public_text(kind, s, pub, cap);
     secure_zero(s, 32);
     return rc;
@@ -254,6 +277,18 @@ int xiz_public_from_secret(const char *text, size_t len, char *pub, size_t cap) 
 int xiz_generate_identity(int post_quantum, char *secret, size_t secret_cap, char *pub, size_t pub_cap) {
     uint8_t s[32];
     if (xiz_random(s, 32)) return XIZ_E_IO;
+    if (post_quantum == 2) {  /* kem 2: XIZ-SECRET-KEY-KEM-1- ‖ base64url(2 ‖ seed) */
+        uint8_t ks[33];
+        ks[0] = 2;
+        memcpy(ks + 1, s, 32);
+        if (secret_cap < 21 + 44 + 1) { secure_zero(s, 32); secure_zero(ks, 33); return XIZ_E_ARG; }
+        memcpy(secret, "XIZ-SECRET-KEY-KEM-1-", 21);
+        b64_encode(ks, 33, secret + 21, secret_cap - 21);
+        secure_zero(ks, 33);
+        int rc = public_text(XIZ_SECRET_KEM2, s, pub, pub_cap);
+        secure_zero(s, 32);
+        return rc;
+    }
     const char *prefix = post_quantum ? "XIZ-SECRET-KEY-PQ-1-" : "XIZ-SECRET-KEY-1-";
     size_t pl = strlen(prefix);
     if (secret_cap < pl + 44) { secure_zero(s, 32); return XIZ_E_ARG; }

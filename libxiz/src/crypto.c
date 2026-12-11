@@ -28,12 +28,17 @@ void hmac_final(hmac_ctx *c, uint8_t out[32]) {
 
 void hkdf_sha256(const uint8_t *ikm, size_t ikm_len, const uint8_t *salt, size_t salt_len, const char *info,
                  uint8_t *out, size_t out_len) {
+    hkdf_sha256_info(ikm, ikm_len, salt, salt_len, (const uint8_t *)info, strlen(info), out, out_len);
+}
+
+void hkdf_sha256_info(const uint8_t *ikm, size_t ikm_len, const uint8_t *salt, size_t salt_len, const uint8_t *info,
+                      size_t info_len, uint8_t *out, size_t out_len) {
     br_hkdf_context hc;
     /* BearSSL: BR_HKDF_NO_SALT means "HashLen zeros", as RFC 5869 says for an absent salt. */
     br_hkdf_init(&hc, &br_sha256_vtable, salt_len ? (const void *)salt : BR_HKDF_NO_SALT, salt_len);
     br_hkdf_inject(&hc, ikm, ikm_len);
     br_hkdf_flip(&hc);
-    br_hkdf_produce(&hc, info, strlen(info), out, out_len);
+    br_hkdf_produce(&hc, info, info_len, out, out_len);
     secure_zero(&hc, sizeof hc);
 }
 

@@ -45,6 +45,8 @@ enum PrefKey {
     static let updatesLastCheck = "updatesLastCheck"
     static let updatesAnnounced = "updatesAnnounced"
     static let xizSigningKey = "xizSigningKey"
+    /// XIZ access: refuse X25519 recipients and custodians (only post-quantum keys and passwords).
+    static let xizRequirePostQuantum = "xizRequirePostQuantum"
     static let xizSignerName = "xizSignerName"
     static let xizTimestampURL = "xizTimestampURL"
     static let xizSignEdits = "xizSignEdits"

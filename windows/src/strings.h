@@ -89,12 +89,14 @@
     X(GivenPassword, L"Password %u", L"Password %u") \
     X(GivenKey, L"Chiave: %ls", L"Key: %ls") \
     X(GivenKeyPq, L"Chiave post-quantum: %ls", L"Post-quantum key: %ls") \
+    X(GivenKeyKem, L"Chiave post-quantum, livello alto: %ls", L"Post-quantum key, high level: %ls") \
     X(GivenFactor, L"Fattore: %ls", L"Factor: %ls") \
     X(AccPassword, L"una password", L"a password") \
     X(AccPasswordLabel, L"la password «%ls»", L"the password “%ls”") \
     X(AccPasswordFactor, L"una password con il suo file di secondo fattore", L"a password with its second factor key file") \
     X(AccKey, L"la chiave «%ls»", L"the key “%ls”") \
     X(AccKeyPq, L"la chiave post-quantum «%ls»", L"the post-quantum key “%ls”") \
+    X(AccKeyKem, L"la chiave post-quantum di livello alto «%ls» (ML-KEM-1024)", L"the high-level post-quantum key “%ls” (ML-KEM-1024)") \
     X(AccThreshold, L"%d custodi su %d: %ls", L"%d custodians of %d: %ls") \
     X(AccOpened, L" ✓", L" ✓") \
     X(MenuUnlock, L"S&blocca altri gruppi…", L"&Unlock more groups…") \
@@ -124,6 +126,7 @@
     X(AlgP256, L"ECDSA P-256, certificato", L"ECDSA P-256, certificate") \
     X(AlgRsa, L"RSA, certificato", L"RSA, certificate") \
     X(AlgHybrid, L"Ed25519 + ML-DSA-65 (post-quantum)", L"Ed25519 + ML-DSA-65 (post-quantum)") \
+    X(AlgComposite, L"composita (post-quantum, XIZ 1.15)", L"composite (post-quantum, XIZ 1.15)") \
     X(AlgEnclave, L"Secure Enclave P-256 + ML-DSA-65", L"Secure Enclave P-256 + ML-DSA-65") \
     X(PropTitle, L"Proprietà", L"Properties") \
     X(PropFormat, L"Formato: XIZ %u.%u", L"Format: XIZ %u.%u") \
@@ -139,6 +142,13 @@
     X(PropLocked, L"bloccato", L"locked") \
     X(PropAccess, L"Si apre con:", L"Opens with:") \
     X(PropRecovery, L"Recovery record: ripara fino a %u blocchi da %u KiB", L"Recovery record: repairs up to %u blocks of %u KiB") \
+    X(AccNotPq, L" — X25519, non post-quantum", L" — X25519, not post-quantum") \
+    X(PropPq, L"Post-quantum: %ls", L"Post-quantum: %ls") \
+    X(PqComplete, L"sì (password, file chiave e chiavi X-Wing)", L"yes (passwords, key files and X-Wing keys)") \
+    X(PqPartial, L"parziale: un computer quantistico apre %u accessi X25519", L"partial: a quantum computer opens %u X25519 paths") \
+    X(PqClassical, L"no: solo chiavi X25519", L"no: X25519 keys only") \
+    X(PropPqSigs, L"Firme: %u post-quantum, %u classiche", L"Signatures: %u post-quantum, %u classical") \
+    X(SigDowngraded, L"  ATTENZIONE: #%u è firmato solo con la metà Ed25519 di una chiave ibrida: non è una firma post-quantum di quella chiave", L"  WARNING: #%u is signed with the Ed25519 half of a hybrid key only: not a post-quantum signature of that key") \
     X(PropNoRecovery, L"Recovery record: assente", L"Recovery record: none") \
     X(PropWindows, L"Leggibile su Windows e Linux: %ls", L"Readable on Windows and Linux: %ls") \
     X(PropAppleNo, L"no (codec Apple LZRAVEN o LZMESH)", L"no (Apple's LZRAVEN or LZMESH codec)") \
@@ -225,6 +235,7 @@
     X(AcKindPwFactor, L"Password + fattore", L"Password + factor") \
     X(AcKindKey, L"Chiave", L"Key") \
     X(AcKindKeyPq, L"Chiave post-quantum", L"Post-quantum key") \
+    X(AcKindKeyKem, L"Chiave post-quantum, livello alto", L"Post-quantum key, high level") \
     X(AcKindCust, L"%d custodi su %d", L"%d of %d custodians") \
     X(AcAll, L"tutto", L"everything") \
     X(AcLabel, L"Etichetta (visibile a tutti):", L"Label (visible to anyone):") \
@@ -250,8 +261,10 @@
     X(KeysExport, L"Esporta…", L"Export…") \
     X(KeysColPublic, L"Chiave pubblica", L"Public key") \
     X(KeysTypePq, L"post-quantum", L"post-quantum") \
+    X(KeysTypeKem, L"post-quantum, livello alto", L"post-quantum, high level") \
     X(KeysNameLabel, L"Nome della chiave:", L"Key name:") \
     X(KeysPq, L"Post-quantum (consigliata)", L"Post-quantum (recommended)") \
+    X(KeysHigh, L"Livello alto: ML-KEM-1024 (XIZ 1.15, Xipper 3.7 o successivo)", L"High level: ML-KEM-1024 (XIZ 1.15, Xipper 3.7 or later)") \
     X(KeysCopied, L"Chiave pubblica copiata negli appunti.", L"Public key copied to the clipboard.") \
     X(KeysExportWarn, L"Chi ha questo file apre gli archivi indirizzati a te. Esportarlo?", L"Whoever has this file opens the archives sent to you. Export it?") \
     X(KeysDeleteWarn, L"Eliminare «%ls»? Gli archivi indirizzati a questa chiave non si apriranno più qui.", L"Delete “%ls”? Archives sent to this key will no longer open here.") \

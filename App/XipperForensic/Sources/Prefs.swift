@@ -119,7 +119,8 @@ final class Prefs {
     }
 
     func createKey(named name: String) throws {
-        _ = try XizKeychain.generate(.signing, name: name)
+        // Hybrid Ed25519 + ML-DSA-65: forensic copies keep their value for years (STUDIO_XIZ_POSTQUANTUM §3.2).
+        _ = try XizKeychain.generate(.signing, name: name, postQuantum: true)
         reloadKeys()
         keyName = name
     }
@@ -145,6 +146,10 @@ struct SettingsView: View {
                 }
                 if let pk = prefs.publicKey {
                     Text(pk).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                    if pk.hasPrefix("xizsig1") {
+                        Label("A classical Ed25519 key: a quantum computer could forge its signatures. Create a new key: new keys are hybrid (Ed25519 + ML-DSA-65).",
+                              systemImage: "exclamationmark.shield").font(.caption).foregroundStyle(.orange)
+                    }
                 }
                 HStack {
                     TextField("New key name", text: $newKey)

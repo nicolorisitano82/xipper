@@ -307,7 +307,7 @@
      "name": "La cifratura di XIZ è standard?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Usa primitive standard: Argon2id, AES-256-GCM, X25519, ML-KEM-768, Ed25519 e ML-DSA-65, come descritto nella specifica pubblica."
+      "text": "Usa primitive standard: Argon2id, AES-256-GCM, X25519, ML-KEM-768 e ML-KEM-1024, Ed25519, ML-DSA-65 e ML-DSA-87 (FIPS 203 e 204), come descritto nella specifica pubblica."
      }
     },
     {
@@ -316,6 +316,14 @@
      "acceptedAnswer": {
       "@type": "Answer",
       "text": "No. Le cartelle che non può aprire non compaiono nel suo elenco."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "XIZ è sicuro contro i computer quantistici?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Le password e le chiavi post-quantum sì: un archivio registrato oggi resta chiuso anche per un futuro computer quantistico. Le chiavi classiche X25519 no, e Xipper le segnala e può rifiutarle. Da Xipper 3.7 il livello più alto è ML-KEM-1024 + X25519 per le chiavi ed Ed25519 + ML-DSA-87 per le firme."
      }
     }
    ]
@@ -350,14 +358,15 @@
         <a class="btn" data-glass="button" href="https://github.com/nicolorisitano82/xipper">GitHub</a>
       </div>
 <h2>Cosa fa XIZ</h2>
-<ul><li><strong>Accesso per cartella:</strong> più destinatari, ognuno con password o chiave pubblica (X25519 o X-Wing post-quantum). Le chiavi stanno nel Portachiavi e si sbloccano con Touch ID.</li><li><strong>Sblocco k su n:</strong> una cartella si apre solo quando, per esempio, 2 custodi su 3 la sbloccano insieme (condivisione del segreto di Shamir).</li><li><strong>Cronologia firmata:</strong> ogni modifica è firmata (Ed25519, anche con ML-DSA-65), concatenata alla precedente e con marca temporale opzionale (RFC 3161). Chiunque la verifica senza password.</li><li><strong>Prova di un file:</strong> dimostri che un file appartiene a un archivio firmato senza consegnare il resto (albero di Merkle, RFC 6962).</li><li><strong>Cancellazione:</strong> ogni file ha la sua chiave; distruggerla rende il file illeggibile in tutte le versioni.</li><li><strong>Password più file chiave:</strong> un archivio che si apre solo con entrambi, così chi lo ruba non può nemmeno tentare le password.</li></ul>
+<ul><li><strong>Accesso per cartella:</strong> più destinatari, ognuno con password o chiave pubblica (X25519, X-Wing post-quantum o, da Xipper 3.7, ML-KEM-1024 + X25519 al livello NIST 5). Le chiavi stanno nel Portachiavi e si sbloccano con Touch ID.</li><li><strong>Stato post-quantum:</strong> da Xipper 3.6, Xipper e l'app Windows dicono se un archivio resiste a un futuro computer quantistico (sì, parziale o no), avvisano delle chiavi classiche e possono rifiutarle.</li><li><strong>Sblocco k su n:</strong> una cartella si apre solo quando, per esempio, 2 custodi su 3 la sbloccano insieme (condivisione del segreto di Shamir).</li><li><strong>Cronologia firmata:</strong> ogni modifica è firmata (Ed25519, anche con ML-DSA-65 o, da Xipper 3.7, ML-DSA-87), concatenata alla precedente e con marca temporale opzionale (RFC 3161). Chiunque la verifica senza password.</li><li><strong>Prova di un file:</strong> dimostri che un file appartiene a un archivio firmato senza consegnare il resto (albero di Merkle, RFC 6962).</li><li><strong>Cancellazione:</strong> ogni file ha la sua chiave; distruggerla rende il file illeggibile in tutte le versioni.</li><li><strong>Password più file chiave:</strong> un archivio che si apre solo con entrambi, così chi lo ruba non può nemmeno tentare le password.</li></ul>
 <h2>Formato aperto, strumenti aperti</h2>
 <p>XIZ ha una <a href="https://github.com/nicolorisitano82/xipper/blob/main/docs/XIZ_SPEC.md">specifica pubblica</a>, una libreria C (libxiz) e un'<a href="https://github.com/nicolorisitano82/xipper/releases/tag/windows-v0.7.0">app gratuita per Windows</a>, così chi riceve non ha bisogno di un Mac.</p>
 <h2>Per chi è</h2>
 <p>Avvocati e commercialisti che condividono pratiche, laboratori che si scambiano dati di pazienti, team che consegnano reperti, chiunque debba mandare un solo archivio a più persone senza dare tutto a tutti.</p>
 <section class="faq" id="faq"><h2>Domande frequenti</h2>
-<details><summary>La cifratura di XIZ è standard?</summary><p>Usa primitive standard: Argon2id, AES-256-GCM, X25519, ML-KEM-768, Ed25519 e ML-DSA-65, come descritto nella specifica pubblica.</p></details>
+<details><summary>La cifratura di XIZ è standard?</summary><p>Usa primitive standard: Argon2id, AES-256-GCM, X25519, ML-KEM-768 e ML-KEM-1024, Ed25519, ML-DSA-65 e ML-DSA-87 (FIPS 203 e 204), come descritto nella specifica pubblica.</p></details>
 <details><summary>Un destinatario capisce quali altre cartelle esistono?</summary><p>No. Le cartelle che non può aprire non compaiono nel suo elenco.</p></details>
+<details><summary>XIZ è sicuro contro i computer quantistici?</summary><p>Le password e le chiavi post-quantum sì: un archivio registrato oggi resta chiuso anche per un futuro computer quantistico. Le chiavi classiche X25519 no, e Xipper le segnala e può rifiutarle. Da Xipper 3.7 il livello più alto è ML-KEM-1024 + X25519 per le chiavi ed Ed25519 + ML-DSA-87 per le firme.</p></details>
 </section>
     </article>
     <div class="ctabox"><p>Xipper è gratuito, open source e nativo per Apple Silicon. macOS 26+, M1 o successivi.</p><a class="btn primary" data-glass="button" data-material="tinted" data-class="bg-blue-600 text-white" href="https://github.com/nicolorisitano82/xipper/releases/latest">Scarica per macOS</a></div>

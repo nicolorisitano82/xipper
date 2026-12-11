@@ -1,4 +1,4 @@
-# XIZ archive format, version 1.14
+# XIZ archive format, version 1.15
 
 Status: **stable**. 1.0 frozen on 2026-10-22; 1.1 (same day) adds appended segments (§11) and 1.2
 (2026-10-23) zstd dictionaries (§12); older readers refuse both cleanly. **1.3** (2026-10-25, released with
@@ -14,7 +14,7 @@ post-quantum recipients and custodians with the hybrid KEM X-Wing (§17), which 
 cryptographic hash of every frame, unreadable-sector maps, case and custody records. **1.11** (draft, 2026-11-12,
 Xipper 3.1) adds delimited tables (CSV, TSV, BED) compressed column by column with OpenZL (§21). **1.12** (draft,
 2026-11-14, Xipper 3.2) adds hybrid post-quantum segment signatures, Ed25519 + ML-DSA-65 (§22). **1.13** (draft,
-2026-11-14, Xipper 3.3) adds segment signatures by a key in a Mac's Secure Enclave, P-256 + ML-DSA-65 (§23). **1.14** (draft, 2026-11-16, Xipper 3.5) adds key commitment, NFC passwords and passwords with a second factor (§24). Reference implementation: `Sources/XipperKit/Xiz/` in Xipper (MIT).
+2026-11-14, Xipper 3.3) adds segment signatures by a key in a Mac's Secure Enclave, P-256 + ML-DSA-65 (§23). **1.14** (draft, 2026-11-16, Xipper 3.5) adds key commitment, NFC passwords and passwords with a second factor (§24). §25 (informative, Xipper 3.6) states the post-quantum status and policy, without changing the format. **1.15** (draft, 2026-12-11, Xipper 3.7) adds recipients and custodians on a registered KEM, first ML-KEM-1024 + X25519, and composite segment signatures, first Ed25519 + ML-DSA-87 (§26). Reference implementation: `Sources/XipperKit/Xiz/` in Xipper (MIT).
 Design rationale (Italian): [reports/Nuovo formato di compressione Xipper.md](reports/Nuovo%20formato%20di%20compressione%20Xipper.md).
 File extension `.xiz`, Uniform Type Identifier `app.xipper.xiz`, media type `application/x-xiz`.
 
@@ -497,7 +497,8 @@ complete and rewritten in the new segment. (Holders of some groups only read.)
 algorithm        u8: 1 Ed25519; 2 ECDSA P-256 with SHA-256 and an X.509 certificate;
                  3 RSA PKCS#1 v1.5 with SHA-256 and an X.509 certificate;
                  4 hybrid Ed25519 + ML-DSA-65 (1.12, §22);
-                 5 Secure Enclave, ECDSA P-256 + ML-DSA-65 (1.13, §23)
+                 5 Secure Enclave, ECDSA P-256 + ML-DSA-65 (1.13, §23);
+                 6 composite, 2–4 components (1.15, §26.2)
 key              algorithm 1: public_key [32]
                  algorithm 4: Ed25519 public key [32] ‖ ML-DSA-65 public key [1952]
                  algorithm 5: P-256 public key, X9.63 uncompressed [65] ‖ ML-DSA-65 public key [1952]
@@ -1180,3 +1181,131 @@ checked, without the password `S` is useless.
   should offer a second recipient (another password with its own factor, a public key, custodians).
 - Readers older than 1.14 skip type 8: an archive whose only recipient is of type 8 is refused by
   them as having no stanza they can open.
+
+## 25. Post-quantum: status and policy (informative)
+
+This section changes nothing in the format: it says how readers and writers judge whether an archive
+resists an attacker who keeps a copy today and has a quantum computer later ("harvest now, decrypt
+later"), and what they show. Design and roadmap (Italian): [STUDIO_XIZ_POSTQUANTUM.md](STUDIO_XIZ_POSTQUANTUM.md).
+
+### 25.1 Encryption: the weakest link
+
+Every recipient is a separate way to the same key, so an archive is only as safe as its weakest path.
+
+| Path | Quantum-safe |
+|---|---|
+| password, type 1, 2 or 8 (Argon2id, AES-256) | yes (Grover only halves the 256-bit key) |
+| X25519 key, type 3 | **no**: Shor recovers the secret key from the public one in the archive |
+| X-Wing key, type 6 (§17) | yes, while ML-KEM-768 or X25519 holds |
+| KEM key, type 10 (§26.1) | yes: kem 2 while ML-KEM-1024 or X25519 holds |
+| custodian, type 5 kind 1 (password), type 7 (X-Wing) or type 11 (KEM) | yes |
+| custodian, type 5 kind 2 (X25519) | **no** |
+| k-of-n group, type 4 | **no** when at least k of its custodians are on X25519; yes otherwise |
+
+Status of an encrypted archive: **complete** when no path is exposed, **partial** when some are,
+**classical** when all are. Archives without a directory (password only) are complete. Writers
+should warn when they add an exposed path and may offer to refuse it (Xipper: *Solo post-quantum*;
+`xipper create --require-pq`). Readers report the status from the public stanzas alone: no
+credential is needed (`xipper info`, `xiz info`, libxiz `xiz_pq_status`).
+
+### 25.2 Signatures
+
+Algorithms 1 (Ed25519), 2 (ECDSA + X.509) and 3 (RSA + X.509) are classical: a quantum computer
+could forge them, so their value as evidence ends then; 4 (Ed25519 + ML-DSA-65, §22), 5 (P-256 +
+ML-DSA-65, §23) and 6 (composite, §26.2, which always has a post-quantum component) are
+post-quantum. Readers count both kinds.
+
+A hybrid key (algorithm 4) contains an ordinary Ed25519 key: its first 32 bytes. Whoever holds the
+hybrid secret can also sign with algorithm 1 under those 32 bytes, and that signature is valid
+Ed25519 but **not** a post-quantum signature of the hybrid key. The same holds for the Ed25519
+component of a composite key (algorithm 6). Readers should flag an algorithm-1 segment whose public
+key is the Ed25519 half of an algorithm-4 key, or the Ed25519 component of an algorithm-6 key, seen
+in the same archive or in their trust list (Xipper: an orange note in the inspector, `WARNING` in `xipper history`, libxiz
+`downgraded_signatures`). Trust lists should store the hybrid key, never its half alone.
+
+Forensic writers (§20) should sign with a hybrid key; a classical key or a certificate alone (smart
+cards sign with ECDSA or RSA) is allowed but reported (`xipper-forensic` prints a warning).
+
+## 26. Version 1.15: KEM recipients and composite signatures
+
+XIZ 1.15 raises the post-quantum level to NIST category 5 and makes the next algorithms a matter of
+registries rather than new stanza types or record layouts. Design (Italian):
+[STUDIO_XIZ_POSTQUANTUM.md](STUDIO_XIZ_POSTQUANTUM.md), phases 1 and 2. No feature bit: older readers
+skip the new stanzas (§6.2) and report algorithm 6 as unknown (§13.5). Writers set `version_minor = 15`
+when the keys block has a stanza of type 10 or 11 or a segment is signed with algorithm 6.
+
+### 26.1 KEM recipients and custodians (stanza types 10 and 11)
+
+| Type | Name | Header | KEK |
+|---:|---|---|---|
+| 10 | KEM recipient | kem u8, ct_length u16, ciphertext[ct_length], key id[8], label | HKDF-SHA-256(shared secret, salt = key id, info `xiz/1.15/kem` ‖ kem) |
+| 11 | KEM custodian share | threshold id u8, x u8, then as type 10 | as type 10; the sealed plaintext is the share (32 bytes) |
+
+- The `info` is the 12 ASCII bytes `xiz/1.15/kem` followed by the kem byte (13 bytes).
+- The key id is the first 8 bytes of SHA-256(kem ‖ public key); the public key as text and as stored
+  for the id starts with its kem byte.
+- Bundles, nonces, associated data, labels and thresholds are as in §13.3 and §17; type 11 shares
+  combine with those of types 5 and 7 of the same threshold id.
+- A reader that knows the kem but finds another `ct_length` refuses **the stanza**, not the archive
+  (the other credentials still open it). A reader that does not know the kem skips the stanza and
+  should say which kem it met ("update the reader"), when nothing else opens the archive.
+
+**KEM registry**
+
+| kem | Name | Public key | Ciphertext | Secret |
+|---:|---|---|---|---|
+| 1 | reserved (X-Wing has its own types 6 and 7, §17) | | | |
+| 2 | ML-KEM-1024 + X25519 | 1601 bytes: 2 ‖ pk_M[1568] ‖ pk_X[32] | 1600 bytes: ct_M[1568] ‖ ct_X[32] | seed[32] |
+
+kem 2 follows X-Wing's construction (§17) with ML-KEM-1024 (FIPS 203, category 5):
+
+- **keys**: SHAKE-256(seed, 96 bytes) = d ‖ z ‖ sk_X; ML-KEM-1024 `KeyGen_internal(d, z)` gives pk_M,
+  X25519 gives pk_X = X25519(sk_X, 9);
+- **encapsulation**: ML-KEM-1024 `Encaps(pk_M)` → (ss_M, ct_M); an ephemeral X25519 key e gives
+  ct_X = X25519(e, 9) and ss_X = X25519(e, pk_X);
+- **shared secret**: SHA3-256(ss_M ‖ ss_X ‖ ct_X ‖ pk_X ‖ `XIZ115-1024`), the label 11 ASCII bytes;
+- a damaged ciphertext gives another secret (implicit rejection), so the stanza does not open.
+
+Each kem 2 stanza takes about 1.7 KB of the 64 KiB keys block (about 35 per archive).
+
+**Key texts**: public `xizkem1` + base64url of the 1601-byte key (kem byte included); secret `XIZ-SECRET-KEY-KEM-1-` +
+base64url(kem ‖ seed) (33 bytes). Readers refuse a kem they do not implement in either text.
+Xipper: `xipper keygen --pq --level 5`, Settings › Keys › *Post-quantum, livello alto*; libxiz:
+`xiz_generate_identity(2, …)`, `XIZ_RECIPIENT_KEM`, `kem_identities`; Xipper XIZ for Windows:
+*Livello alto* in the new-key dialog, `/keygen NAME /pq-high`.
+
+### 26.2 Composite signatures (algorithm 6)
+
+One record carries 2–4 **components**; each signs the §13.5 message, which contains the whole key
+field, so no component can be removed, added or reordered.
+
+```
+key        u8 count (2–4), then count × (component u8, u16 length, key bytes),
+           components strictly ascending
+signature  count × (u32 length (≤ 65536), signature bytes), in the key's order
+```
+
+**Component registry**
+
+| Id | Component | Key | Signature | Post-quantum |
+|---:|---|---|---|:-:|
+| 1 | Ed25519 | 32 bytes | 64 bytes | no |
+| 2 | ECDSA P-256 + X.509 | chain as §13.5 (u16 count, u32 length + DER each) | DER `Ecdsa-Sig-Value` | no |
+| 3 | RSA PKCS#1 v1.5 + X.509 | chain as §13.5 | modulus-sized | no |
+| 4 | ECDSA P-256, raw (Secure Enclave) | X9.63 uncompressed, 65 bytes | r ‖ s, 64 bytes | no |
+| 16 | ML-DSA-65 | 1952 bytes | 3309 bytes | yes |
+| 17 | ML-DSA-87 | 2592 bytes | 4627 bytes | yes |
+| 32, 33 | reserved for SLH-DSA-SHA2-128s / -256s | | | yes |
+
+- ML-DSA components sign in the pure form with the FIPS 204 context `XIZ115c` ‖ component id (8 bytes).
+  ECDSA and RSA hash the message with SHA-256, as algorithms 2, 3 and 5.
+- **Valid** only when every component is known and verifies, and at least one is post-quantum. A
+  record with a component the reader does not know is reported as signed with unknown components,
+  not verified, and names them.
+- Fingerprint (display): `xizsigc1:` + the first 16 bytes of SHA-256 of the key field, in hex; text
+  form `xizsigc1` + base64url(key field).
+- **Secret form** of the key Xipper creates (Ed25519 + ML-DSA-87): `XIZ-SIGNING-KEY-C-1-` +
+  base64url(count ‖ (component ‖ seed[32]) × count) = 2 ‖ 1 ‖ Ed25519 seed ‖ 17 ‖ ML-DSA-87 seed ξ
+  (67 bytes). `xipper keygen --signing --pq --level 5`; libxiz verifies (mldsa-native 2.0.0,
+  ML-DSA-87 verify only) and reports `components`, `component_count`, `unknown_components`.
+- Chained digest and time-stamp as in §13.5, over the whole signature field.

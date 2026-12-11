@@ -409,6 +409,7 @@
           <li><strong>Signed history</strong><span>Every change is signed, chained to the previous one and optionally timestamped (RFC 3161). Anyone can check it without the password.</span></li>
           <li><strong>Proof of one file</strong><span>Prove that a file belongs to a signed archive without handing over the rest (Merkle tree, RFC 6962).</span></li>
           <li><strong>Erasure</strong><span>Each file has its own key. Destroying the key makes that file unreadable in every version of the archive.</span></li>
+          <li><strong>Post-quantum</strong><span>Xipper tells you whether an archive resists a future quantum computer and warns about classic keys. From 3.7, keys and signatures at NIST level 5: ML-KEM-1024 + X25519 and Ed25519 + ML-DSA-87.</span></li>
         </ul>
       </div>
       <figure>

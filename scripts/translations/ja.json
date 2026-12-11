@@ -892,6 +892,25 @@
   "“%@” pesa %@ ma dichiara %@ di dati estratti. Potrebbe essere una zip-bomb, pensata per riempire il disco.": "「%@」のサイズは%@ですが、展開後のデータは%@と宣言されています。ディスクを埋め尽くすことを目的としたZIP爆弾の可能性があります。",
   "“Mantieni entrambi” salva la copia come “%@”. Sostituisci sposta il file sul disco nel Cestino.": "「両方を残す」を選ぶとコピーが「%@」として保存されます。「置き換える」を選ぶとディスク上のファイルがゴミ箱に移動されます。",
   "… e altri %lld elementi": "…ほか%lld項目",
-  "⚠️ %lld nomi ingannevoli": "⚠️ 偽装された名前%lld件"
+  "⚠️ %lld nomi ingannevoli": "⚠️ 偽装された名前%lld件",
+  "%@ · %lld firme": "%1$@ · 署名 %2$lld 件",
+  "Chi conserva una copia oggi potrà aprire con un computer quantistico quello che apre %@, che usa chiavi X25519. Per proteggerlo, cifra di nuovo l'archivio con chiavi X-Wing.": "今コピーを保管している人は、量子コンピュータで %@ が開くものを開けるようになります（X25519 鍵を使用）。保護するには X-Wing 鍵でアーカイブを暗号化し直してください。",
+  "Chiave classica: un computer quantistico potrebbe aprire quello che apre": "従来型の鍵: 量子コンピュータがこの鍵で開くものを開ける可能性があります",
+  "Firma classica: un computer quantistico potrebbe falsificarla": "従来型の署名: 量子コンピュータが偽造できる可能性があります",
+  "Firmata solo con la metà Ed25519 di una chiave ibrida, senza la parte post-quantum: non è una firma post-quantum di quella chiave.": "ハイブリッド鍵の Ed25519 部分だけで署名され、耐量子部分がありません。その鍵の耐量子署名ではありません。",
+  "Non post-quantum: %@ usa chiavi X25519. Chi conserva una copia dell'archivio potrà aprire con un computer quantistico quello che queste chiavi aprono. Meglio chiavi X-Wing (xizpq1…).": "耐量子ではありません: %@ は X25519 鍵を使用しています。アーカイブのコピーを保管している人は、量子コンピュータでこれらの鍵が開くものを開けるようになります。X-Wing 鍵（xizpq1…）を推奨します。",
+  "Ogni accesso è una password, un file chiave o una chiave X-Wing: resiste a un computer quantistico": "すべての経路がパスワード、鍵ファイル、X-Wing 鍵です: 量子コンピュータに耐えます",
+  "Parziale": "一部",
+  "Post-quantum": "耐量子",
+  "Rifiuta le chiavi X25519: ogni accesso deve essere una password o una chiave X-Wing, così l'archivio resiste a un computer quantistico.": "X25519 鍵を拒否: すべての経路をパスワードか X-Wing 鍵にし、アーカイブを量子コンピュータに耐えるようにします。",
+  "Solo post-quantum": "耐量子のみ",
+  "Solo post-quantum: %@ usa chiavi X25519. Usa chiavi X-Wing (xizpq1…) o una password.": "耐量子のみ: %@ は X25519 鍵を使用しています。X-Wing 鍵（xizpq1…）かパスワードを使ってください。",
+  "X25519": "X25519",
+  "ML-KEM-1024": "ML-KEM-1024",
+  "Post-quantum, livello alto (ML-DSA-87, Xipper 3.7)": "耐量子・高レベル（ML-DSA-87、Xipper 3.7）",
+  "Post-quantum, livello alto (ML-KEM-1024, Xipper 3.7)": "耐量子・高レベル（ML-KEM-1024、Xipper 3.7）",
+  "Post-quantum, livello alto (XIZ 1.15)": "耐量子・高レベル（XIZ 1.15）",
+  "Post-quantum, livello alto: %@": "耐量子・高レベル: %@",
+  "post-quantum, livello alto": "耐量子・高レベル"
  }
 }

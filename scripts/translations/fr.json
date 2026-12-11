@@ -991,6 +991,25 @@
    "one": "… et un autre élément",
    "other": "… et %lld autres éléments"
   },
-  "⚠️ %lld nomi ingannevoli": "⚠️ %lld noms trompeurs"
+  "⚠️ %lld nomi ingannevoli": "⚠️ %lld noms trompeurs",
+  "%@ · %lld firme": "%1$@ · %2$lld signatures",
+  "Chi conserva una copia oggi potrà aprire con un computer quantistico quello che apre %@, che usa chiavi X25519. Per proteggerlo, cifra di nuovo l'archivio con chiavi X-Wing.": "Qui garde une copie aujourd’hui pourra ouvrir avec un ordinateur quantique ce qu’ouvre %@, qui utilise des clés X25519. Pour le protéger, chiffrez à nouveau l’archive avec des clés X-Wing.",
+  "Chiave classica: un computer quantistico potrebbe aprire quello che apre": "Clé classique : un ordinateur quantique pourrait ouvrir ce qu’elle ouvre",
+  "Firma classica: un computer quantistico potrebbe falsificarla": "Signature classique : un ordinateur quantique pourrait la falsifier",
+  "Firmata solo con la metà Ed25519 di una chiave ibrida, senza la parte post-quantum: non è una firma post-quantum di quella chiave.": "Signée uniquement avec la moitié Ed25519 d’une clé hybride, sans la partie post-quantique : ce n’est pas une signature post-quantique de cette clé.",
+  "Non post-quantum: %@ usa chiavi X25519. Chi conserva una copia dell'archivio potrà aprire con un computer quantistico quello che queste chiavi aprono. Meglio chiavi X-Wing (xizpq1…).": "Non post-quantique : %@ utilise des clés X25519. Qui garde une copie de l’archive pourra ouvrir avec un ordinateur quantique ce que ces clés ouvrent. Préférez des clés X-Wing (xizpq1…).",
+  "Ogni accesso è una password, un file chiave o una chiave X-Wing: resiste a un computer quantistico": "Chaque accès est un mot de passe, un fichier de clé ou une clé X-Wing : résiste à un ordinateur quantique",
+  "Parziale": "Partiel",
+  "Post-quantum": "Post-quantique",
+  "Rifiuta le chiavi X25519: ogni accesso deve essere una password o una chiave X-Wing, così l'archivio resiste a un computer quantistico.": "Refuser les clés X25519 : chaque accès doit être un mot de passe ou une clé X-Wing, pour que l’archive résiste à un ordinateur quantique.",
+  "Solo post-quantum": "Post-quantique uniquement",
+  "Solo post-quantum: %@ usa chiavi X25519. Usa chiavi X-Wing (xizpq1…) o una password.": "Post-quantique uniquement : %@ utilise des clés X25519. Utilisez des clés X-Wing (xizpq1…) ou un mot de passe.",
+  "X25519": "X25519",
+  "ML-KEM-1024": "ML-KEM-1024",
+  "Post-quantum, livello alto (ML-DSA-87, Xipper 3.7)": "Post-quantique, niveau élevé (ML-DSA-87, Xipper 3.7)",
+  "Post-quantum, livello alto (ML-KEM-1024, Xipper 3.7)": "Post-quantique, niveau élevé (ML-KEM-1024, Xipper 3.7)",
+  "Post-quantum, livello alto (XIZ 1.15)": "Post-quantique, niveau élevé (XIZ 1.15)",
+  "Post-quantum, livello alto: %@": "Post-quantique, niveau élevé : %@",
+  "post-quantum, livello alto": "post-quantique, niveau élevé"
  }
 }

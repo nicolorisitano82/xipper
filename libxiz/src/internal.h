@@ -130,6 +130,9 @@ void hmac_final(hmac_ctx *c, uint8_t out[32]);
 /* HKDF-SHA-256 (RFC 5869); salt may be NULL/0 (then HashLen zeros). */
 void hkdf_sha256(const uint8_t *ikm, size_t ikm_len, const uint8_t *salt, size_t salt_len, const char *info,
                  uint8_t *out, size_t out_len);
+/* The same with binary info (the KEM stanzas' info ends with the kem byte). */
+void hkdf_sha256_info(const uint8_t *ikm, size_t ikm_len, const uint8_t *salt, size_t salt_len, const uint8_t *info,
+                      size_t info_len, uint8_t *out, size_t out_len);
 
 /* AES-256-GCM, 96-bit nonce, 128-bit tag. In place. */
 void aes_gcm_seal(const uint8_t key[32], const uint8_t nonce[12], const uint8_t *aad, size_t aad_len, uint8_t *data,
@@ -146,6 +149,11 @@ int xiz_random(void *buf, size_t n);
 /* Writing XIZ 1.3/1.7 keys blocks (keys.c). */
 int xwing_encap(const uint8_t pk[1216], uint8_t ct[1120], uint8_t ss[32]);
 int xwing_public(const uint8_t seed[32], uint8_t pk[1216]);
+/* kem 2 (XIZ 1.15, §26.1): ML-KEM-1024 + X25519; public keys are kem ‖ pk_M ‖ pk_X (1601 bytes). */
+#define XIZ_KEM2_PUBLIC 1601
+#define XIZ_KEM2_CIPHERTEXT 1600
+int kem2_encap(const uint8_t pk[XIZ_KEM2_PUBLIC], uint8_t ct[XIZ_KEM2_CIPHERTEXT], uint8_t ss[32]);
+int kem2_public(const uint8_t seed[32], uint8_t pk[XIZ_KEM2_PUBLIC]);
 int shamir_split(const uint8_t secret[32], int k, int n, uint8_t (*shares)[32]);
 
 /* ------------------------------------------------------------------ model */
@@ -254,6 +262,8 @@ typedef struct {
     const char *label;
     int opened;
     int tid, k, n, x;
+    int classical;   /* an X25519 key (type 3, or type 5 kind 2): a quantum computer opens it */
+    int kem;         /* types 10 and 11 (§26.1) */
 } stanza_info;
 
 typedef struct {

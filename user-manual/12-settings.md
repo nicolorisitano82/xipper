@@ -62,8 +62,8 @@
 
 | Setting | What it does |
 |---|---|
-| **My identities** | **New Identity…** (Post-quantum or Classic), **Import…**, and for each identity copy, **Export…**, **Delete…** |
-| **Signing keys** | **New Signing Key…** (Post-quantum, Classic or In the Secure Enclave), **Import…**, the same actions per key |
+| **My identities** | **New Identity…** (Post-quantum, Post-quantum high level or Classic), **Import…**, and for each identity copy, **Export…**, **Delete…** |
+| **Signing keys** | **New Signing Key…** (Post-quantum, Post-quantum high level, Classic or In the Secure Enclave), **Import…**, the same actions per key |
 | **Sign new XIZ archives with** | The key or signature certificate that signs by default, or none |
 | **Also sign changes to signed archives** | Signs every edit of an archive that is already signed |
 | **Name in signatures** | The name shown in the history |

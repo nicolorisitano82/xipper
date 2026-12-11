@@ -26,8 +26,8 @@ W=$(mktemp -d)
 trap 'rm -rf "$W"' EXIT
 mkdir -p "$W/bin" "$W/in"
 cp "$APP/XipperXIZ.exe" "$APP/xiz.exe" "$W/bin/"
-cp libxiz/tests/fixtures/{plain,password,factor,password-114,access,access-pq,age-pq,signed,signed-pq,signed-pq-tampered,signed-se}.xiz \
-   libxiz/tests/fixtures/{factor.xizfactor,identity.key,identity-pq.key,custodian-pq.key,age-pq.key} "$W/in/"
+cp libxiz/tests/fixtures/{plain,password,factor,password-114,access,access-pq,age-pq,signed,signed-pq,signed-pq-tampered,signed-se,kem2}.xiz \
+   libxiz/tests/fixtures/{factor.xizfactor,identity.key,identity-pq.key,custodian-pq.key,age-pq.key,identity-kem2.key,custodian-kem2.key} "$W/in/"
 # An archive with Apple's LZRAVEN frames, which no Windows build can read (made here, macOS 27).
 if [ -x .build/release/xipper ]; then
     mkdir -p "$W/src/d" && echo hi > "$W/src/d/a.txt"
@@ -103,6 +103,7 @@ $A /x in/access.xiz /d out/one /passenv XIZ_PW_C2 /quiet /log one.log; wineserve
 code one.log 3 && ok one-custodian-refused || { cat one.log; no one-custodian-refused; }
 $A /info in/access.xiz /passenv XIZ_PW_B /quiet /log partial.log; wineserver -w
 grep -q '(locked)' partial.log && grep -q 'custodians of 3' partial.log && ok locked-group-and-access || { cat partial.log; no locked-group-and-access; }
+grep -q 'X25519, not post-quantum' partial.log && grep -q 'Post-quantum: partial' partial.log && ok pq-status-partial || { cat partial.log; no pq-status-partial; }
 $X extract -d ref/pq --identity in/identity-pq.key in/access-pq.xiz > /dev/null 2>&1
 $A /x in/access-pq.xiz /d out/pq /identity in/identity-pq.key /quiet /log pq.log; wineserver -w
 code pq.log 0 && [ "$(tree out/pq)" = "$(tree ref/pq)" ] && ok post-quantum-key || { cat pq.log; no post-quantum-key; }
@@ -110,10 +111,20 @@ $A /x in/access-pq.xiz /d out/pqc /identity in/custodian-pq.key /passenv XIZ_PW_
 code pqc.log 0 && ok post-quantum-custodians || { cat pqc.log; no post-quantum-custodians; }
 $A /x in/age-pq.xiz /d out/age /identity in/age-pq.key /quiet /log age.log; wineserver -w
 code age.log 0 && [ "$(cat out/age/referti/r2.txt 2> /dev/null)" = "referto 2" ] && ok age-identity || { cat age.log; no age-identity; }
+# XIZ 1.15: kem 2 (ML-KEM-1024 + X25519) recipient and custodian, composite signature (Ed25519 + ML-DSA-87).
+$A /x in/kem2.xiz /d out/kem /identity in/identity-kem2.key /quiet /log kem.log; wineserver -w
+code kem.log 0 && [ "$(cat out/kem/referti/r2.txt 2> /dev/null)" = "referto 2" ] && ok kem2-key || { cat kem.log; no kem2-key; }
+$A /x in/kem2.xiz /d out/kemc /identity in/custodian-kem2.key /passenv XIZ_PW_C2 /quiet /log kemc.log; wineserver -w
+code kemc.log 0 && [ "$(cat out/kemc/referti/r2.txt 2> /dev/null)" = "referto 2" ] && ok kem2-custodians || { cat kemc.log; no kem2-custodians; }
+$A /info in/kem2.xiz /identity in/identity-kem2.key /quiet /log kemi.log; wineserver -w
+grep -q 'ML-KEM-1024' kemi.log && grep -q 'Ed25519 + ML-DSA-87, composite (post-quantum, XIZ 1.15)  valid' kemi.log \
+    && grep -q 'Signatures: 1 post-quantum, 0 classical' kemi.log && ok kem2-info || { cat kemi.log; no kem2-info; }
 $A /info in/signed.xiz /quiet /log sig.log; wineserver -w
 grep -q 'Ed25519  valid' sig.log && ok signatures-ed25519 || { cat sig.log; no signatures-ed25519; }
 $A /info in/signed-pq.xiz /quiet /log sigpq.log; wineserver -w
 grep -q 'ML-DSA-65 (post-quantum)  valid' sigpq.log && ok signatures-hybrid || { cat sigpq.log; no signatures-hybrid; }
+grep -q 'Signatures: 2 post-quantum, 0 classical' sigpq.log && grep -q 'Signatures: 0 post-quantum, 2 classical' sig.log \
+    && ok pq-status-signatures || { cat sigpq.log sig.log; no pq-status-signatures; }
 $A /info in/signed-pq-tampered.xiz /quiet /log sigt.log; wineserver -w
 grep -q 'INVALID' sigt.log && ok signatures-tampered || { cat sigt.log; no signatures-tampered; }
 $A /info in/signed-se.xiz /quiet /log sigse.log; wineserver -w
@@ -165,6 +176,14 @@ export PA='alpha pass' PB='beta pass' PC1='cust one' PC2='cust two'
 $A /keygen mine /pq /quiet /log kg.log; wineserver -w
 sed -n 's/^public //p' kg.log | tr -d '\r' > mine.pub
 code kg.log 0 && grep -q '^xizpq1' mine.pub && ok keygen-dpapi || { cat kg.log; no keygen-dpapi; }
+$A /keygen alto /pq-high /quiet /log kgh.log; wineserver -w
+sed -n 's/^public //p' kgh.log | tr -d '\r' > alto.pub
+code kgh.log 0 && grep -q '^xizkem1' alto.pub && ok keygen-high || { cat kgh.log; no keygen-high; }
+mkdir -p c2/hsrc && echo alto > c2/hsrc/h.txt
+$A /new c2/h.xiz /src c2/hsrc /to-key alto.pub /quiet /log c2h.log; wineserver -w
+code c2h.log 0 && [ "$(od -An -tu2 -j10 -N2 c2/h.xiz | tr -d ' ')" = 15 ] && ok kem2-create || { cat c2h.log; no kem2-create; }
+$A /x c2/h.xiz /d c2/hout /quiet /log c2hx.log; wineserver -w
+code c2hx.log 0 && [ "$(cat c2/hout/hsrc/h.txt 2> /dev/null | tr -d '\r')" = "alto" ] && ok kem2-own-key || { cat c2hx.log; no kem2-own-key; }
 mkdir -p c2/src/lab c2/src/doc && echo r1 > c2/src/lab/r1.txt && echo d1 > c2/src/doc/d1.txt
 $A /new c2/a.xiz /src c2/src /to-pass PA /to-key mine.pub /only src/lab /to-factor PB c2/b.xizfactor \
    /custodians 2 /cust-pass PC1 /cust-pass PC2 /only src/lab /quiet /log c2new.log; wineserver -w
@@ -178,6 +197,7 @@ $A /x c2/a.xiz /d c2/out /quiet /log c2x.log; wineserver -w
 code c2x.log 0 && [ -f c2/out/src/lab/r1.txt ] && [ ! -f c2/out/src/doc/d1.txt ] && ok c2-stored-key-opens-lab || { cat c2x.log; no c2-stored-key-opens-lab; }
 $A /info c2/a.xiz /passenv PA /quiet /log c2i.log; wineserver -w
 grep -q 'src/lab' c2i.log && grep -q 'custodians' c2i.log && ok c2-properties || { cat c2i.log; no c2-properties; }
+grep -q 'Post-quantum: yes' c2i.log && ok pq-status-complete || { cat c2i.log; no pq-status-complete; }
 
 # Adding to an XIZ 1.3 archive (§13.4): with every group's key; refused with one group only.
 echo nuovo > c2/extra.txt

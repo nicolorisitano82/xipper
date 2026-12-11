@@ -892,6 +892,25 @@
   "“%@” pesa %@ ma dichiara %@ di dati estratti. Potrebbe essere una zip-bomb, pensata per riempire il disco.": "“%1$@”的大小为 %2$@，但声明的解压数据为 %3$@。它可能是旨在填满磁盘的 zip 炸弹。",
   "“Mantieni entrambi” salva la copia come “%@”. Sostituisci sposta il file sul disco nel Cestino.": "“保留两者”会将副本存储为“%@”。“替换”会将磁盘上的文件移到废纸篓。",
   "… e altri %lld elementi": "… 以及另外 %lld 个项目",
-  "⚠️ %lld nomi ingannevoli": "⚠️ %lld 个具有欺骗性的名称"
+  "⚠️ %lld nomi ingannevoli": "⚠️ %lld 个具有欺骗性的名称",
+  "%@ · %lld firme": "%1$@ · %2$lld 个签名",
+  "Chi conserva una copia oggi potrà aprire con un computer quantistico quello che apre %@, che usa chiavi X25519. Per proteggerlo, cifra di nuovo l'archivio con chiavi X-Wing.": "今天保存副本的人将来可以用量子计算机打开 %@ 所能打开的内容（它使用 X25519 密钥）。要保护它，请用 X-Wing 密钥重新加密归档。",
+  "Chiave classica: un computer quantistico potrebbe aprire quello che apre": "传统密钥: 量子计算机可能打开它所能打开的内容",
+  "Firma classica: un computer quantistico potrebbe falsificarla": "传统签名: 量子计算机可能伪造它",
+  "Firmata solo con la metà Ed25519 di una chiave ibrida, senza la parte post-quantum: non è una firma post-quantum di quella chiave.": "仅由混合密钥的 Ed25519 部分签名，缺少抗量子部分：不是该密钥的抗量子签名。",
+  "Non post-quantum: %@ usa chiavi X25519. Chi conserva una copia dell'archivio potrà aprire con un computer quantistico quello che queste chiavi aprono. Meglio chiavi X-Wing (xizpq1…).": "非抗量子: %@ 使用 X25519 密钥。保存归档副本的人将来可以用量子计算机打开这些密钥所能打开的内容。建议使用 X-Wing 密钥（xizpq1…）。",
+  "Ogni accesso è una password, un file chiave o una chiave X-Wing: resiste a un computer quantistico": "每个途径都是密码、密钥文件或 X-Wing 密钥: 可抵御量子计算机",
+  "Parziale": "部分",
+  "Post-quantum": "抗量子",
+  "Rifiuta le chiavi X25519: ogni accesso deve essere una password o una chiave X-Wing, così l'archivio resiste a un computer quantistico.": "拒绝 X25519 密钥: 每个途径都必须是密码或 X-Wing 密钥，使归档能抵御量子计算机。",
+  "Solo post-quantum": "仅抗量子",
+  "Solo post-quantum: %@ usa chiavi X25519. Usa chiavi X-Wing (xizpq1…) o una password.": "仅抗量子: %@ 使用 X25519 密钥。请使用 X-Wing 密钥（xizpq1…）或密码。",
+  "X25519": "X25519",
+  "ML-KEM-1024": "ML-KEM-1024",
+  "Post-quantum, livello alto (ML-DSA-87, Xipper 3.7)": "抗量子，高级别（ML-DSA-87，Xipper 3.7）",
+  "Post-quantum, livello alto (ML-KEM-1024, Xipper 3.7)": "抗量子，高级别（ML-KEM-1024，Xipper 3.7）",
+  "Post-quantum, livello alto (XIZ 1.15)": "抗量子，高级别（XIZ 1.15）",
+  "Post-quantum, livello alto: %@": "抗量子，高级别: %@",
+  "post-quantum, livello alto": "抗量子，高级别"
  }
 }

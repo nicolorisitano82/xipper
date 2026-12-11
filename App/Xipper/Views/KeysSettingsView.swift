@@ -21,6 +21,7 @@ struct KeysSettings: View {
                 HStack {
                     Menu("Nuova identità…") {
                         Button("Post-quantum (consigliata)") { create(.identity) }
+                        Button("Post-quantum, livello alto (ML-KEM-1024, Xipper 3.7)") { create(.identity, highLevel: true) }
                         Button("Classica (X25519)") { create(.identity, postQuantum: false) }
                     } primaryAction: {
                         create(.identity)
@@ -39,6 +40,7 @@ struct KeysSettings: View {
                 HStack {
                     Menu("Nuova chiave di firma…") {
                         Button("Post-quantum (consigliata)") { create(.signing) }
+                        Button("Post-quantum, livello alto (ML-DSA-87, Xipper 3.7)") { create(.signing, highLevel: true) }
                         Button("Classica (Ed25519)") { create(.signing, postQuantum: false) }
                         if XizEnclaveSigningKey.isAvailable {
                             Divider()
@@ -91,6 +93,10 @@ struct KeysSettings: View {
                             Text("Secure Enclave").font(.caption2).foregroundStyle(.secondary)
                                 .padding(.horizontal, 5).padding(.vertical, 1)
                                 .background(.quaternary, in: Capsule())
+                        } else if item.publicKey.hasPrefix("xizkem1") || item.publicKey.hasPrefix("xizsigc1") {
+                            Text("post-quantum, livello alto").font(.caption2).foregroundStyle(.secondary)
+                                .padding(.horizontal, 5).padding(.vertical, 1)
+                                .background(.quaternary, in: Capsule())
                         } else if item.publicKey.hasPrefix("xizpq1") || item.publicKey.hasPrefix("xizsigpq1") {
                             Text("post-quantum").font(.caption2).foregroundStyle(.secondary)
                                 .padding(.horizontal, 5).padding(.vertical, 1)
@@ -129,11 +135,11 @@ struct KeysSettings: View {
         if !signingKeys.contains(where: { $0.name == defaultKey }) && !defaultKey.hasPrefix(KeyVault.certificatePrefix) { defaultKey = "" }
     }
 
-    private func create(_ kind: XizKeychain.Kind, postQuantum: Bool = true) {
+    private func create(_ kind: XizKeychain.Kind, postQuantum: Bool = true, highLevel: Bool = false) {
         guard let name = KeysSettings.askName(kind == .identity ? String(localized: "Nuova identità") : String(localized: "Nuova chiave di firma"),
                                               default: kind == .identity ? NSFullUserName() : String(localized: "Firma di \(NSFullUserName())")) else { return }
         do {
-            try XizKeychain.generate(kind, name: name, postQuantum: postQuantum)
+            try XizKeychain.generate(kind, name: name, postQuantum: postQuantum, highLevel: highLevel)
             if kind == .signing && defaultKey.isEmpty { defaultKey = name }
             message = String(localized: "«\(name)» creata nel Portachiavi.")
         } catch {

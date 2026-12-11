@@ -119,3 +119,4 @@
 #define IDC_KN_LABEL 791
 #define IDC_KN_NAME 792
 #define IDC_KN_PQ 793
+#define IDC_KN_HIGH 794

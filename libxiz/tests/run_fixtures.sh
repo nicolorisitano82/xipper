@@ -143,6 +143,25 @@ expect_code pq-classic-key 3 "$XIZ" list --identity "$F/identity.key" "$F/access
 if grep -q 'post-quantum recipient "Chiave PQ"' "$W/pq.log" && grep -q 'post-quantum custodian share "C1 PQ"' "$W/pq.log" \
    && grep -q 'format          XIZ 1.7' "$W/pq.log"; then pass pq-stanzas; else fail pq-stanzas; cat "$W/pq.log"; fi
 
+# ---------------------------------------------------------------- 1.15 KEM stanzas, composite signatures (§26)
+k115() {  # NAME ARGS...: extracts kem2.xiz and checks one file
+    name=$1; shift
+    rm -rf "$W/$name"
+    "$XIZ" extract -d "$W/$name" "$@" "$F/kem2.xiz" > /dev/null 2>&1 && [ "$(cat "$W/$name/referti/r2.txt" 2>/dev/null)" = "referto 2" ] \
+        && pass "$name" || fail "$name"
+}
+k115 kem2-recipient --identity "$F/identity-kem2.key"
+k115 kem2-threshold --identity "$F/custodian-kem2.key" --password-env XIZ_PW_C2
+expect_code kem2-one-custodian 3 "$XIZ" list --identity "$F/custodian-kem2.key" "$F/kem2.xiz"
+expect_code kem2-xwing-key 3 "$XIZ" list --identity "$F/identity-pq.key" "$F/kem2.xiz"
+"$XIZ" info --identity "$F/identity-kem2.key" "$F/kem2.xiz" > "$W/kem2.log" 2>&1
+if grep -q 'format          XIZ 1.15' "$W/kem2.log" && grep -q 'KEM recipient "Chiave alta" (ML-KEM-1024 + X25519) \[opened\]' "$W/kem2.log" \
+   && grep -q 'KEM custodian share "C1 KEM" (ML-KEM-1024 + X25519)' "$W/kem2.log" && grep -q 'post-quantum    complete' "$W/kem2.log" \
+   && grep -q 'signatures      1 post-quantum, 0 classical' "$W/kem2.log"; then pass kem2-info; else fail kem2-info; cat "$W/kem2.log"; fi
+"$XIZ" history "$F/kem2.xiz" > "$W/hc.log" 2>&1
+grep -q '^#0  Composite  .*xizsigc1:[0-9a-f]* (Ed25519 + ML-DSA-87)  signature valid, chain ok' "$W/hc.log" && pass history-composite \
+    || fail "history-composite: $(cat "$W/hc.log")"
+
 # ---------------------------------------------------------------- 1.14 key commitment, second factor (§24)
 extract_cmp password-114 password-114.xiz tree.manifest -- --password-env PW
 expect_code wrong-password-114 3 "$XIZ" list --password-env WRONG "$F/password-114.xiz"

@@ -68,9 +68,15 @@ target_include_directories(xiz_mldsa SYSTEM PUBLIC third_party/mldsa-native/mlds
 # ML-KEM-768 (mlkem-native 2.0.0, portable C): X-Wing recipients (§17), encapsulation and decapsulation.
 add_library(xiz_mlkem OBJECT src/mlkem.c)
 target_include_directories(xiz_mlkem SYSTEM PUBLIC third_party/mlkem-native/mlkem)
+# The same libraries at the high level (XIZ 1.15, §26): ML-KEM-1024 (kem 2) and ML-DSA-87 verification
+# (composite signatures), each in its own namespace.
+add_library(xiz_mlkem1024 OBJECT src/mlkem1024.c)
+target_include_directories(xiz_mlkem1024 SYSTEM PUBLIC third_party/mlkem-native/mlkem)
+add_library(xiz_mldsa87 OBJECT src/mldsa87.c)
+target_include_directories(xiz_mldsa87 SYSTEM PUBLIC third_party/mldsa-native/mldsa)
 
 # brunsli decoder (C++) with the Brotli decoder it needs: only for codec 4 (§16).
-set(XIZ_DEPS xiz_zstd xiz_lzma xiz_argon2 xiz_crypto xiz_mldsa xiz_mlkem)
+set(XIZ_DEPS xiz_zstd xiz_lzma xiz_argon2 xiz_crypto xiz_mldsa xiz_mlkem xiz_mlkem1024 xiz_mldsa87)
 if(XIZ_JPEG)
   enable_language(CXX)
   set(BROTLI_DIR "${XIZ_VENDOR_DIR}/brotli/c")
@@ -164,6 +170,8 @@ add_library(xiz STATIC
   $<TARGET_OBJECTS:xiz_zstd> $<TARGET_OBJECTS:xiz_lzma> $<TARGET_OBJECTS:xiz_argon2> $<TARGET_OBJECTS:xiz_crypto>
   $<TARGET_OBJECTS:xiz_mldsa>
   $<TARGET_OBJECTS:xiz_mlkem>
+  $<TARGET_OBJECTS:xiz_mlkem1024>
+  $<TARGET_OBJECTS:xiz_mldsa87>
   $<$<BOOL:${XIZ_JPEG}>:$<TARGET_OBJECTS:xiz_brunsli>> $<$<BOOL:${XIZ_PREFLATE}>:$<TARGET_OBJECTS:xiz_preflate>>
   $<$<BOOL:${XIZ_OPENZL}>:$<TARGET_OBJECTS:xiz_openzl>>)
 target_include_directories(xiz PUBLIC include PRIVATE src)

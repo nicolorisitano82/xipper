@@ -991,6 +991,25 @@
    "one": "… y un elemento más",
    "other": "… y %lld elementos más"
   },
-  "⚠️ %lld nomi ingannevoli": "⚠️ %lld nombres engañosos"
+  "⚠️ %lld nomi ingannevoli": "⚠️ %lld nombres engañosos",
+  "%@ · %lld firme": "%1$@ · %2$lld firmas",
+  "Chi conserva una copia oggi potrà aprire con un computer quantistico quello che apre %@, che usa chiavi X25519. Per proteggerlo, cifra di nuovo l'archivio con chiavi X-Wing.": "Quien guarde hoy una copia podrá abrir con un ordenador cuántico lo que abre %@, que usa claves X25519. Para protegerlo, vuelve a cifrar el archivo con claves X-Wing.",
+  "Chiave classica: un computer quantistico potrebbe aprire quello che apre": "Clave clásica: un ordenador cuántico podría abrir lo que abre",
+  "Firma classica: un computer quantistico potrebbe falsificarla": "Firma clásica: un ordenador cuántico podría falsificarla",
+  "Firmata solo con la metà Ed25519 di una chiave ibrida, senza la parte post-quantum: non è una firma post-quantum di quella chiave.": "Firmada solo con la mitad Ed25519 de una clave híbrida, sin la parte poscuántica: no es una firma poscuántica de esa clave.",
+  "Non post-quantum: %@ usa chiavi X25519. Chi conserva una copia dell'archivio potrà aprire con un computer quantistico quello che queste chiavi aprono. Meglio chiavi X-Wing (xizpq1…).": "No poscuántico: %@ usa claves X25519. Quien guarde una copia del archivo podrá abrir con un ordenador cuántico lo que esas claves abren. Mejor claves X-Wing (xizpq1…).",
+  "Ogni accesso è una password, un file chiave o una chiave X-Wing: resiste a un computer quantistico": "Cada acceso es una contraseña, un archivo de clave o una clave X-Wing: resiste a un ordenador cuántico",
+  "Parziale": "Parcial",
+  "Post-quantum": "Poscuántico",
+  "Rifiuta le chiavi X25519: ogni accesso deve essere una password o una chiave X-Wing, così l'archivio resiste a un computer quantistico.": "Rechazar las claves X25519: cada acceso debe ser una contraseña o una clave X-Wing, para que el archivo resista a un ordenador cuántico.",
+  "Solo post-quantum": "Solo poscuántico",
+  "Solo post-quantum: %@ usa chiavi X25519. Usa chiavi X-Wing (xizpq1…) o una password.": "Solo poscuántico: %@ usa claves X25519. Usa claves X-Wing (xizpq1…) o una contraseña.",
+  "X25519": "X25519",
+  "ML-KEM-1024": "ML-KEM-1024",
+  "Post-quantum, livello alto (ML-DSA-87, Xipper 3.7)": "Poscuántica, nivel alto (ML-DSA-87, Xipper 3.7)",
+  "Post-quantum, livello alto (ML-KEM-1024, Xipper 3.7)": "Poscuántica, nivel alto (ML-KEM-1024, Xipper 3.7)",
+  "Post-quantum, livello alto (XIZ 1.15)": "Poscuántica, nivel alto (XIZ 1.15)",
+  "Post-quantum, livello alto: %@": "Poscuántica, nivel alto: %@",
+  "post-quantum, livello alto": "poscuántica, nivel alto"
  }
 }

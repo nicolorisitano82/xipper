@@ -65,11 +65,15 @@ The **Access** button (main window, XIZ format) opens the access sheet.
 - **Reserved folders:** each one is encrypted with its own key; everything else is in the main group. Name it ("Reports") and choose the folders it covers.
 - **Who can open:** each recipient opens the main group and the reserved folders you tick. A recipient is either:
   - a **Password**, or
-  - a **Public key**: `xizpq1…` (post-quantum) or `xizpk1…` (classic). The person sends you this, or you pick one of your own identities with **Use one of your identities**.
+  - a **Public key**: `xizkem1…` (post-quantum, high level: ML-KEM-1024, Xipper 3.7+), `xizpq1…` (post-quantum) or `xizpk1…` (classic). The person sends you this, or you pick one of your own identities with **Use one of your identities**.
 
   Recipients with a key don't need to share a password with anyone.
+
+  A classic key (`xizpk1…`, X25519) gets an orange warning: whoever keeps a copy of the archive today could open with a future quantum computer what that key opens. Turn on **Post-Quantum Only** to refuse classic keys altogether.
 - **Custodians:** a custodian group opens its folders only when the required number of custodians unlock together, for example 2 of 3. Each custodian has a password or a public key. The secret is split with Shamir's scheme.
 - **Erasable files:** each file gets its own key. **Erase Permanently…** later destroys that key in place, making the file unreadable in every version of the archive and in every copy made afterwards. Copies made earlier still hold the key: erase before you hand the archive out. Erasable files need encryption (a password or recipients).
+
+The inspector's **Access** section shows the archive's **Post-quantum** status: **Yes** when every way in is a password, a key file or an X-Wing key; **Partial** when some are classic X25519 keys (named, with an "X25519" tag); **No** when all are. A group of custodians counts as classic when enough of its custodians to open it use X25519 keys. From the command line, `xipper info archive.xiz` (also `--json`) prints the same, and `xipper create --require-pq` refuses classic keys.
 
 Someone who opens the archive sees only the folders they hold a key for. The others don't even appear in the list: the inspector shows how many folders are closed.
 
@@ -109,6 +113,7 @@ A signed XIZ archive records who made each change and when. The inspector's **Si
 - the **date** and the time-stamp, if any;
 - whether the **signature is valid**;
 - whether the **chain is intact**. Every signature covers the previous one, so altering or removing an earlier version breaks the chain.
+- for a classic signature (Ed25519, or a certificate alone), the note "a quantum computer could forge it". A signature made with only the Ed25519 half of a hybrid key is flagged in orange: it is not a post-quantum signature of that key (`xipper history` prints a `WARNING`).
 
 What the marks mean:
 
@@ -130,6 +135,7 @@ How signing works:
 | Key | Signature | Checked by |
 |---|---|---|
 | **Post-quantum (recommended)**, `xizsigpq1…` | Ed25519 + ML-DSA-65 together. Valid only if both verify, so it stays sound as long as either algorithm is unbroken, also against future quantum computers. About 5 KB per signed version | Xipper 3.2+, libxiz from 3.2. Earlier versions show the segment as unsigned, but open the archive normally |
+| **Post-quantum, high level**, `xizsigc1…` | Ed25519 + ML-DSA-87 (NIST category 5) as a composite signature: valid only if every part verifies. About 7 KB per signed version | Xipper 3.7+, libxiz from 3.7. Earlier versions report an unknown algorithm, but open the archive normally |
 | **Classic**, `xizsig1…` | Ed25519 | Every version since 2.2 |
 | **Secure Enclave**, `xizsigse1…` | P-256 + ML-DSA-65 together, both kept by your Mac's Secure Enclave: the key cannot be copied, and is lost with the Mac. Post-quantum like the hybrid keys | Xipper 3.3+, libxiz from 3.3 |
 | **Certificate** | ECDSA P-256 or RSA with an X.509 certificate, from the Keychain or a smart card: the signature carries your certified name. Choose it in **Settings › Keys › Sign new XIZ archives with** or in the XIZ sheet | Xipper 3.1+ |
@@ -190,5 +196,7 @@ Xipper never changes them. Use Xipper Forensic or `xiz forensic` to verify the e
 | Tables and AI models (1.11) | Xipper 3.1+ |
 | Post-quantum signatures (1.12) | Content: every version that reads signed archives. Verifying the signature: Xipper 3.2+ |
 | Secure Enclave signatures (1.13) | Content: every version that reads signed archives. Verifying the signature: Xipper 3.3+ |
+| Key commitment, second factor (1.14) | Xipper 3.5+ |
+| High-level post-quantum keys and signatures (1.15) | Xipper 3.7+, `xiz` 3.7+, Xipper XIZ for Windows 3.7+. If the archive also has a password or another key, older versions open it with those; a composite signature shows as an unknown algorithm |
 
 An archive that needs a newer reader is refused with a clear message, never misread. `xiz` (libxiz) reads all of them, the Apple codecs only on macOS 27.

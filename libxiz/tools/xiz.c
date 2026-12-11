@@ -92,7 +92,7 @@ static const char *usage =
     "credentials (any command that opens an archive):\n"
     "  --password-env VAR    password from an environment variable (create/append: encrypt)\n"
     "  --password-stdin      one password per line on standard input (custodians: several)\n"
-    "  --identity FILE       secret key: X25519 (XIZ-SECRET-KEY-1-…) or post-quantum\n"
+    "  --identity FILE       secret key: X25519 (XIZ-SECRET-KEY-1-…), post-quantum or KEM (XIZ 1.15)\n"
     "                        X-Wing (XIZ-SECRET-KEY-PQ-1-…), or age's (AGE-SECRET-KEY-1…,\n"
     "                        AGE-SECRET-KEY-PQ-1…), repeatable\n"
     "  --factor FILE         key file (XIZ-FACTOR-1-…) of a password with a second factor\n"
@@ -108,6 +108,8 @@ static uint8_t identities[MAX_ID][32];
 static size_t n_identities;
 static uint8_t pq_identities[MAX_ID][32];
 static size_t n_pq_identities;
+static uint8_t kem_identities[MAX_ID][32];  /* kem 2 seeds (XIZ 1.15) */
+static size_t n_kem_identities;
 static uint8_t factors[MAX_ID][32];
 static size_t n_factors;
 static unsigned open_flags;
@@ -133,11 +135,12 @@ static void load_identity(const char *path) {
     uint8_t out[32];
     int kind = load_secret(path, out);
     if (kind == XIZ_E_NOT_FOUND || kind == XIZ_SECRET_FACTOR)
-        die("no XIZ-SECRET-KEY-1-, XIZ-SECRET-KEY-PQ-1- or AGE-SECRET-KEY- line in the identity file");
+        die("no XIZ-SECRET-KEY-1-, XIZ-SECRET-KEY-PQ-1-, XIZ-SECRET-KEY-KEM-1- or AGE-SECRET-KEY- line in the identity file");
     if (kind < 0) die("invalid identity file");
-    size_t *count = kind == XIZ_SECRET_XWING ? &n_pq_identities : &n_identities;
+    size_t *count = kind == XIZ_SECRET_XWING ? &n_pq_identities : kind == XIZ_SECRET_KEM2 ? &n_kem_identities : &n_identities;
     if (*count == MAX_ID) die("too many identities");
-    memcpy(kind == XIZ_SECRET_XWING ? pq_identities[(*count)++] : identities[(*count)++], out, 32);
+    memcpy(kind == XIZ_SECRET_XWING ? pq_identities[(*count)++] : kind == XIZ_SECRET_KEM2 ? kem_identities[(*count)++]
+                                                                 : identities[(*count)++], out, 32);
     for (volatile uint8_t *w = out; w < out + sizeof out; w++) *w = 0;
 }
 
@@ -203,6 +206,8 @@ static xiz_archive *open_archive_flags(const char *path, unsigned extra) {
     opt.identity_count = n_identities;
     opt.pq_identities = (const uint8_t(*)[32])pq_identities;
     opt.pq_identity_count = n_pq_identities;
+    opt.kem_identities = (const uint8_t(*)[32])kem_identities;
+    opt.kem_identity_count = n_kem_identities;
     opt.factors = (const uint8_t(*)[32])factors;
     opt.factor_count = n_factors;
     opt.flags = open_flags | extra;
@@ -299,10 +304,26 @@ static int cmd_info(int argc, char **argv) {
         xiz_get_stanza(a, s, &st);
         static const char *names[] = {"?", "password", "password recipient", "public-key recipient", "threshold", "custodian share",
                                      "post-quantum recipient", "post-quantum custodian share", "password with factor",
-                                     "key commitment"};
-        printf("key stanza      %s%s%s%s", names[st.type <= 9 ? st.type : 0], *st.label ? " \"" : "", st.label, *st.label ? "\"" : "");
+                                     "key commitment", "KEM recipient", "KEM custodian share"};
+        printf("key stanza      %s%s%s%s", names[st.type <= 11 ? st.type : 0], *st.label ? " \"" : "", st.label, *st.label ? "\"" : "");
         if (st.type == 4) printf(" (%d of %d)", st.k, st.n);
+        if (st.type == 10 || st.type == 11)
+            printf(st.kem == 2 ? " (ML-KEM-1024 + X25519)" : " (kem %d, unknown to this xiz)", st.kem);
+        if (!st.quantum_safe) printf(" [X25519: not post-quantum]");
         printf("%s\n", st.opened ? " [opened]" : "");
+    }
+    xiz_pq_report pq;
+    xiz_error err;
+    if (xiz_pq_status(a, &pq, &err) == XIZ_OK) {
+        static const char *states[] = {"not encrypted", "complete", "partial", "classical"};
+        printf("post-quantum    %s", states[pq.encryption]);
+        if (pq.exposed) printf(" (%zu path%s a quantum computer opens)", pq.exposed, pq.exposed == 1 ? "" : "s");
+        putchar('\n');
+        if (pq.pq_signatures || pq.classical_signatures)
+            printf("signatures      %u post-quantum, %u classical\n", pq.pq_signatures, pq.classical_signatures);
+        if (pq.downgraded_signatures)
+            printf("WARNING         segment %u: Ed25519 only, with the classical half of a hybrid key (%u such)\n",
+                   pq.first_downgraded, pq.downgraded_signatures);
     }
     xiz_close(a);
     return 0;
@@ -440,6 +461,12 @@ static int cmd_history(int argc, char **argv) {
         time_t tt = (time_t)sg.time;
         struct tm *tm = gmtime(&tt);
         if (tm) strftime(date, sizeof date, "%Y-%m-%d %H:%M:%SZ", tm);
+        if (sg.unknown_algorithm && sg.algorithm == 6) {
+            printf("#%u  composite signature with %d component%s unknown to this xiz: not verified\n", s, sg.unknown_components,
+                   sg.unknown_components == 1 ? "" : "s");
+            bad = 1;
+            continue;
+        }
         if (sg.unknown_algorithm) {
             printf("#%u  signed with algorithm %d, unknown to this xiz: not verified\n", s, sg.algorithm);
             bad = 1;
@@ -452,6 +479,16 @@ static int cmd_history(int argc, char **argv) {
             printf("#%u  %s  %s  xizsigpq1:", s, sg.label, date);
             for (int i = 0; i < 16; i++) printf("%02x", sg.key_sha256[i]);
             printf(" (Ed25519 + ML-DSA-65)");
+        } else if (sg.algorithm == 6) {
+            static const char *cn[] = {"?", "Ed25519", "ECDSA P-256 + X.509", "RSA + X.509", "P-256"};
+            printf("#%u  %s  %s  xizsigc1:", s, sg.label, date);
+            for (int i = 0; i < 16; i++) printf("%02x", sg.key_sha256[i]);
+            printf(" (");
+            for (int i = 0; i < sg.component_count; i++) {
+                int c = sg.components[i];
+                printf("%s%s", i ? " + " : "", c <= 4 ? cn[c] : c == 16 ? "ML-DSA-65" : c == 17 ? "ML-DSA-87" : "?");
+            }
+            printf(")");
         } else if (sg.algorithm == 5) {
             printf("#%u  %s  %s  xizsigse1:", s, sg.label, date);
             for (int i = 0; i < 16; i++) printf("%02x", sg.key_sha256[i]);

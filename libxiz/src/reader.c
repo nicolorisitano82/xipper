@@ -576,7 +576,7 @@ int xiz_open(xiz_archive **out, const xiz_source *src, const xiz_open_options *o
     a->has_dir = (a->sb.required & XIZ_FEATURE_DIRECTORY) != 0;
     if (a->data_start + XIZ_FOOTER > src->size) { rc = FAIL(XIZ_E_CORRUPT, "keys block past the end"); goto fail; }
     if (a->encrypted) {
-        int have = (opt && (opt->password || opt->password_count || opt->identity_count || opt->pq_identity_count));
+        int have = (opt && (opt->password || opt->password_count || opt->identity_count || opt->pq_identity_count || opt->kem_identity_count));
         int structure = !have && a->has_dir && opt && (opt->flags & XIZ_OPEN_NO_KEYS);
         if (!have && !structure) { rc = FAIL(XIZ_E_PASSWORD_REQUIRED, "the archive is encrypted: a password is required"); goto fail; }
         uint8_t *block = NULL;
@@ -801,5 +801,59 @@ int xiz_get_stanza(const xiz_archive *a, size_t i, xiz_stanza *o) {
     o->k = s->k;
     o->n = s->n;
     o->x = s->x;
+    o->quantum_safe = !s->classical;
+    o->kem = s->kem;
+    if (s->type == 4) {
+        int classical = 0;
+        for (size_t j = 0; j < a->n_stanzas; j++)
+            if ((a->stanzas[j].type == 5 || a->stanzas[j].type == 7 || a->stanzas[j].type == 11) && a->stanzas[j].tid == s->tid
+                && a->stanzas[j].classical) classical++;
+        o->quantum_safe = classical < s->k;
+    }
+    return XIZ_OK;
+}
+
+int xiz_pq_status(xiz_archive *a, xiz_pq_report *o, xiz_error *err) {
+    if (!a || !o) return XIZ_E_ARG;
+    memset(o, 0, sizeof *o);
+    xiz_info in;
+    xiz_get_info(a, &in);
+    if (in.encrypted) {
+        size_t safe = 0;
+        for (size_t i = 0; i < a->n_stanzas; i++) {
+            xiz_stanza st;
+            xiz_get_stanza(a, i, &st);
+            /* paths: recipients (1–3, 6, 8) and thresholds (4); shares count with their threshold */
+            if (st.type == 5 || st.type == 7 || st.type == 9 || st.type == 11) continue;
+            if (st.quantum_safe) safe++;
+            else o->exposed++;
+        }
+        o->encryption = o->exposed == 0 ? XIZ_PQ_COMPLETE : safe > 0 ? XIZ_PQ_PARTIAL : XIZ_PQ_CLASSICAL;
+    }
+    uint32_t count = 0;
+    int rc = xiz_signature_count(a, &count);
+    if (rc) return rc;
+    xiz_signature *s = calloc(count ? count : 1, sizeof *s);
+    if (!s) return XIZ_E_NOMEM;
+    for (uint32_t i = 0; i < count; i++) {
+        if ((rc = xiz_get_signature(a, i, &s[i], err))) { free(s); return rc; }
+    }
+    for (uint32_t i = 0; i < count; i++) {
+        if (!s[i].is_signed || s[i].unknown_algorithm) continue;
+        int pq_comp = 0;
+        for (int c = 0; c < s[i].component_count; c++) pq_comp |= s[i].components[c] >= 16;
+        if (s[i].algorithm == 4 || s[i].algorithm == 5 || (s[i].algorithm == 6 && pq_comp)) o->pq_signatures++;
+        else o->classical_signatures++;
+        if (s[i].algorithm != 1) continue;
+        for (uint32_t j = 0; j < count; j++) {
+            static const uint8_t zero[32];
+            if (s[j].is_signed && (s[j].algorithm == 4 || s[j].algorithm == 6) && memcmp(s[j].public_key, zero, 32) != 0
+                && memcmp(s[j].public_key, s[i].public_key, 32) == 0) {
+                if (!o->downgraded_signatures++) o->first_downgraded = i;
+                break;
+            }
+        }
+    }
+    free(s);
     return XIZ_OK;
 }

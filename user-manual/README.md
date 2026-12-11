@@ -23,6 +23,14 @@ This manual covers the app, the Finder integration and the `xipper` command. It 
 | [13. Limits, troubleshooting and help](13-troubleshooting.md) | Known limits, common problems, reading XIZ without Xipper, reporting a problem |
 | [14. Signed documents](14-signed-documents.md) | Verifying `.p7m`, signed PDFs and ASiC, qualified or not, revocation; signing `.p7m` with a certificate or a smart card |
 
+## What's new in 3.7
+
+- **High-level post-quantum keys (XIZ 1.15).** New identities and signing keys at NIST category 5: **ML-KEM-1024 + X25519** for recipients and custodians (`xizkem1…`), **Ed25519 + ML-DSA-87** for signatures (`xizsigc1…`). Create them in **Settings › Keys** (*Post-quantum, high level*), with `xipper keygen --pq --level 5` or, on Windows, with *High level* in the new-key dialog. The format now has registries of KEMs and signature components, so future algorithms (such as SLH-DSA) need no new layout. Archives with these keys need Xipper 3.7 or `xiz` 3.7. See [XIZ](06-xiz.md#reserved-folders-recipients-and-custodians).
+
+## What's new in 3.6
+
+- **Post-quantum status.** The inspector, `xipper info` and the Windows app say whether an XIZ archive resists a future quantum computer: **Yes**, **Partial** (a classic X25519 key also opens it) or **No**. The Access sheet warns about classic keys and **Post-Quantum Only** refuses them; classic signatures are marked. See [XIZ](06-xiz.md#reserved-folders-recipients-and-custodians).
+
 ## What's new in 3.3
 
 - **Signed documents.** Xipper verifies `.p7m` files, signed PDFs and ASiC containers: who signed, when, whether the signature is qualified (EU trusted list) and whether the certificate was revoked (online only with your permission). It also signs documents as `.p7m` with a certificate or a smart card, with a time-stamp if you like, also next to or over existing signatures. See [chapter 14](14-signed-documents.md).

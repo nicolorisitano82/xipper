@@ -879,13 +879,15 @@ static char *dup_str(const char *s) {
 #define XIZ_WRITER_MAX_GROUPS 64
 
 static int recipient_kind_ok(int t) {
-    return t == XIZ_RECIPIENT_PASSWORD || t == XIZ_RECIPIENT_X25519 || t == XIZ_RECIPIENT_XWING;
+    return t == XIZ_RECIPIENT_PASSWORD || t == XIZ_RECIPIENT_X25519 || t == XIZ_RECIPIENT_XWING || t == XIZ_RECIPIENT_KEM;
 }
 
 static size_t label_len(const char *l) { return l ? strlen(l) : 0; }
 
-/* Credential header lengths: password (Argon2id) 44, X25519 40, X-Wing 1128. */
-static size_t cred_len(int t) { return t == XIZ_RECIPIENT_PASSWORD ? 44 : t == XIZ_RECIPIENT_X25519 ? 40 : 1128; }
+/* Credential header lengths: password (Argon2id) 44, X25519 40, X-Wing 1128, kem 2 3 + 1600 + 8. */
+static size_t cred_len(int t) {
+    return t == XIZ_RECIPIENT_PASSWORD ? 44 : t == XIZ_RECIPIENT_X25519 ? 40 : t == XIZ_RECIPIENT_KEM ? 3 + XIZ_KEM2_CIPHERTEXT + 8 : 1128;
+}
 
 /* Writes the credential header of `t` into `h` and derives its key-encryption key. */
 static int put_credential(wbuf *h, int t, const char *password, const uint8_t *pub, uint32_t mem, uint32_t it, uint32_t par,
@@ -915,6 +917,23 @@ static int put_credential(wbuf *h, int t, const char *password, const uint8_t *p
         secure_zero(shared, 32);
         wb_put(h, epk, 32);
         wb_put(h, id, 8);
+        return XIZ_OK;
+    }
+    if (t == XIZ_RECIPIENT_KEM) {  /* kem u8, ct_length u16, ciphertext, key id (§26.1) */
+        if (pub[0] != 2) return FAIL(XIZ_E_ARG, "KEM %d: only kem 2 (ML-KEM-1024 + X25519) is written", pub[0]);
+        uint8_t *kct = malloc(XIZ_KEM2_CIPHERTEXT), kss[32], info[13];
+        if (!kct) return FAIL(XIZ_E_NOMEM, "out of memory");
+        if (!kem2_encap(pub, kct, kss)) { free(kct); return FAIL(XIZ_E_ARG, "invalid KEM public key"); }
+        sha256(pub, XIZ_KEM2_PUBLIC, id);
+        memcpy(info, "xiz/1.15/kem", 12);
+        info[12] = pub[0];
+        hkdf_sha256_info(kss, 32, id, 8, info, sizeof info, kek, 32);
+        secure_zero(kss, 32);
+        wb_u8(h, pub[0]);
+        wb_u16(h, XIZ_KEM2_CIPHERTEXT);
+        wb_put(h, kct, XIZ_KEM2_CIPHERTEXT);
+        wb_put(h, id, 8);
+        free(kct);
         return XIZ_OK;
     }
     uint8_t ct[1120], ss[32];
@@ -1020,6 +1039,7 @@ static int setup_directory(xiz_writer *w, const xiz_writer_options *o, xiz_error
     }
     /* Sizes first: the superblock, authenticated by every stanza, holds the block's length. */
     size_t total = 4 + 2 + 4, stanzas = 0;
+    int has_kem = 0;
     for (size_t i = 0; i < o->recipient_count; i++) {
         const xiz_recipient *r = &o->recipients[i];
         size_t L = label_len(r->label), B = bundle_len(r->groups, r->group_count, ng), h;
@@ -1029,6 +1049,7 @@ static int setup_directory(xiz_writer *w, const xiz_writer_options *o, xiz_error
             h = 52;
         } else if (recipient_kind_ok(r->type)) {
             h = cred_len(r->type);
+            if (r->type == XIZ_RECIPIENT_KEM) has_kem = 1;
         } else {
             return FAIL(XIZ_E_ARG, "recipient %zu: type %d", i + 1, r->type);
         }
@@ -1046,7 +1067,8 @@ static int setup_directory(xiz_writer *w, const xiz_writer_options *o, xiz_error
             const xiz_custodian *cu = &th->custodians[c];
             size_t cl = label_len(cu->label);
             if (!recipient_kind_ok(cu->type) || cl > 255) return FAIL(XIZ_E_ARG, "custodian %zu: type or label", c + 1);
-            total += 3 + (cu->type == XIZ_RECIPIENT_XWING ? 2 + 1128 : 3 + cred_len(cu->type)) + 1 + cl + 28 + 32;
+            total += 3 + (cu->type == XIZ_RECIPIENT_XWING || cu->type == XIZ_RECIPIENT_KEM ? 2 : 3) + cred_len(cu->type) + 1 + cl + 28 + 32;
+            if (cu->type == XIZ_RECIPIENT_KEM) has_kem = 1;
             stanzas++;
         }
     }
@@ -1055,7 +1077,7 @@ static int setup_directory(xiz_writer *w, const xiz_writer_options *o, xiz_error
     stanzas++;
     if (total > 65536 || stanzas > 65535) return FAIL(XIZ_E_LIMIT, "too many recipients for the 64 KiB keys block");
     w->encrypted = 1;
-    w->sb.minor = 14;
+    w->sb.minor = has_kem ? 15 : 14;  /* KEM stanzas (§26.1), no feature bit */
     w->sb.required = XIZ_FEATURE_ENCRYPTED | XIZ_FEATURE_DIRECTORY;
     w->sb.keys_length = (uint32_t)total;
     uint8_t sbb[XIZ_SUPERBLOCK];
@@ -1119,7 +1141,7 @@ static int setup_directory(xiz_writer *w, const xiz_writer_options *o, xiz_error
             wbuf sh = {0};
             wb_u8(&sh, (uint8_t)t);
             wb_u8(&sh, (uint8_t)(c + 1));
-            uint8_t type = cu->type == XIZ_RECIPIENT_XWING ? 7 : 5;
+            uint8_t type = cu->type == XIZ_RECIPIENT_XWING ? 7 : cu->type == XIZ_RECIPIENT_KEM ? 11 : 5;
             if (type == 5) wb_u8(&sh, cu->type == XIZ_RECIPIENT_PASSWORD ? 1 : 2);
             rc = put_credential(&sh, cu->type, cu->password, cu->public_key, mem, it, par, kek, err);
             put_label(&sh, cu->label);

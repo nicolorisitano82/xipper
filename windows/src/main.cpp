@@ -235,6 +235,10 @@ void cred_refresh(HWND d, CredState *st) {
     EnableWindow(GetDlgItem(d, IDC_CR_REMOVE), !st->creds.given.empty());
 }
 
+static S key_kind_label(int kind) {
+    return kind == XIZ_SECRET_XWING ? S::AcKindKeyPq : kind == XIZ_SECRET_KEM2 ? S::AcKindKeyKem : S::AcKindKey;
+}
+
 // Removes the i-th given credential.
 void cred_remove(Credentials &c, size_t i) {
     if (i >= c.given.size() || i >= c.kinds.size()) return;
@@ -244,6 +248,7 @@ void cred_remove(Credentials &c, size_t i) {
     auto drop = [](std::vector<Secret> &v, size_t n) { if (n < v.size()) { SecureZeroMemory(v[n].data(), 32); v.erase(v.begin() + (long)n); } };
     if (kind == XIZ_SECRET_X25519) drop(c.identities, nth);
     else if (kind == XIZ_SECRET_XWING) drop(c.pq_identities, nth);
+    else if (kind == XIZ_SECRET_KEM2) drop(c.kem_identities, nth);
     else if (kind == XIZ_SECRET_FACTOR) drop(c.factors, nth);
     else if (nth < c.passwords.size()) { SecureZeroMemory(c.passwords[nth].data(), c.passwords[nth].size()); c.passwords.erase(c.passwords.begin() + (long)nth); }
     c.given.erase(c.given.begin() + (long)i);
@@ -330,7 +335,7 @@ INT_PTR CALLBACK cred_proc(HWND d, UINT msg, WPARAM wp, LPARAM lp) {
 int open_interactive(HWND owner, const std::wstring &path, Credentials &c, Archive &out, bool interactive, xiz_error &err,
                      bool always_ask = false) {
     bool asked = !c.empty();
-    if (c.identities.empty() && c.pq_identities.empty()) add_stored_identities(c);  // archives sent to this user
+    if (c.identities.empty() && c.pq_identities.empty() && c.kem_identities.empty()) add_stored_identities(c);  // archives sent to this user
     for (;;) {
         int rc = always_ask ? XIZ_E_PASSWORD_REQUIRED : open_archive(path, c, out, &err);
         bool forced = always_ask;
@@ -595,16 +600,16 @@ INT_PTR CALLBACK ackey_proc(HWND d, UINT msg, WPARAM wp, LPARAM lp) {
         }
         if (LOWORD(wp) == IDOK) {
             std::string text = utf8(window_text(GetDlgItem(d, IDC_AK_KEY)));
-            std::vector<uint8_t> key(1216);
+            std::vector<uint8_t> key(kMaxPublicKey);
             size_t n = 0;
             int kind = xiz_parse_public_key(text.data(), text.size(), key.data(), key.size(), &n);
-            if (kind != XIZ_SECRET_X25519 && kind != XIZ_SECRET_XWING) { SetDlgItemTextW(d, IDC_AK_ERROR, T(S::AcKeyInvalid)); return TRUE; }
+            if (!public_kind_ok(kind)) { SetDlgItemTextW(d, IDC_AK_ERROR, T(S::AcKeyInvalid)); return TRUE; }
             key.resize(n);
             st->e.kind = AccessEntry::Key;
             st->e.key_type = kind;
             st->e.key = key;
             st->e.label = window_text(GetDlgItem(d, IDC_AK_LABEL));
-            if (st->e.label.empty()) st->e.label = T(kind == XIZ_SECRET_XWING ? S::AcKindKeyPq : S::AcKindKey);
+            if (st->e.label.empty()) st->e.label = T(key_kind_label(kind));
             if (!st->custodian) st->e.folders = lines_of(window_text(GetDlgItem(d, IDC_AK_FOLDERS)));
             EndDialog(d, IDOK);
             return TRUE;
@@ -626,7 +631,8 @@ void cust_refresh(HWND d, CustEntry *st) {
     HWND l = GetDlgItem(d, IDC_AU_LIST);
     SendMessageW(l, LB_RESETCONTENT, 0, 0);
     for (auto &c : st->e.custodians) {
-        std::wstring kind = T(c.type == XIZ_RECIPIENT_PASSWORD ? S::AcKindPw : c.type == XIZ_RECIPIENT_XWING ? S::AcKindKeyPq : S::AcKindKey);
+        std::wstring kind = T(c.type == XIZ_RECIPIENT_PASSWORD ? S::AcKindPw : c.type == XIZ_RECIPIENT_XWING ? S::AcKindKeyPq
+                              : c.type == XIZ_RECIPIENT_KEM ? S::AcKindKeyKem : S::AcKindKey);
         SendMessageW(l, LB_ADDSTRING, 0, (LPARAM)(c.label + L" (" + kind + L")").c_str());
     }
     SetDlgItemTextW(d, IDC_AU_OFN, fmt(S::AcOfN, (unsigned)st->e.custodians.size()).c_str());
@@ -675,7 +681,7 @@ INT_PTR CALLBACK accust_proc(HWND d, UINT msg, WPARAM wp, LPARAM lp) {
             if (DialogBoxParamW(g_inst, MAKEINTRESOURCEW(IDD_ACKEY), d, ackey_proc, (LPARAM)&ke) == IDOK) {
                 Custodian c;
                 c.label = ke.e.label;
-                c.type = ke.e.key_type == XIZ_SECRET_XWING ? XIZ_RECIPIENT_XWING : XIZ_RECIPIENT_X25519;
+                c.type = recipient_type(ke.e.key_type);
                 c.key = ke.e.key;
                 st->e.custodians.push_back(c);
                 cust_refresh(d, st);
@@ -719,7 +725,7 @@ struct AccessState {
 
 std::wstring access_kind(const AccessEntry &e) {
     if (e.kind == AccessEntry::Password) return T(e.has_factor ? S::AcKindPwFactor : S::AcKindPw);
-    if (e.kind == AccessEntry::Key) return T(e.key_type == XIZ_SECRET_XWING ? S::AcKindKeyPq : S::AcKindKey);
+    if (e.kind == AccessEntry::Key) return T(key_kind_label(e.key_type));
     return fmt(S::AcKindCust, e.k, (int)e.custodians.size());
 }
 
@@ -840,8 +846,9 @@ bool edit_access(HWND owner, const std::wstring &archive, Access &access) {
 
 struct KeyName {
     std::wstring name;
-    bool pq = true;
+    int level = 1;   // 0 X25519, 1 X-Wing, 2 kem 2; -1 import (the file decides)
 };
+
 
 INT_PTR CALLBACK keyname_proc(HWND d, UINT msg, WPARAM wp, LPARAM lp) {
     auto *st = reinterpret_cast<KeyName *>(GetWindowLongPtrW(d, DWLP_USER));
@@ -853,15 +860,28 @@ INT_PTR CALLBACK keyname_proc(HWND d, UINT msg, WPARAM wp, LPARAM lp) {
         SetDlgItemTextW(d, IDC_KN_LABEL, T(S::KeysNameLabel));
         SetDlgItemTextW(d, IDC_KN_NAME, st->name.c_str());
         SetDlgItemTextW(d, IDC_KN_PQ, T(S::KeysPq));
+        SetDlgItemTextW(d, IDC_KN_HIGH, T(S::KeysHigh));
         SetDlgItemTextW(d, IDCANCEL, T(S::Cancel));
-        CheckDlgButton(d, IDC_KN_PQ, st->pq ? BST_CHECKED : BST_UNCHECKED);
-        if (!st->pq) ShowWindow(GetDlgItem(d, IDC_KN_PQ), SW_HIDE);  /* import: the file decides */
+        CheckDlgButton(d, IDC_KN_PQ, st->level > 0 ? BST_CHECKED : BST_UNCHECKED);
+        CheckDlgButton(d, IDC_KN_HIGH, st->level == 2 ? BST_CHECKED : BST_UNCHECKED);
+        if (st->level < 0) {  /* import: the file decides */
+            ShowWindow(GetDlgItem(d, IDC_KN_PQ), SW_HIDE);
+            ShowWindow(GetDlgItem(d, IDC_KN_HIGH), SW_HIDE);
+        }
+        EnableWindow(GetDlgItem(d, IDC_KN_HIGH), st->level > 0);
         return TRUE;
     case WM_COMMAND:
+        if (LOWORD(wp) == IDC_KN_PQ) {
+            bool pq = IsDlgButtonChecked(d, IDC_KN_PQ) == BST_CHECKED;
+            if (!pq) CheckDlgButton(d, IDC_KN_HIGH, BST_UNCHECKED);
+            EnableWindow(GetDlgItem(d, IDC_KN_HIGH), pq);
+            return TRUE;
+        }
         if (LOWORD(wp) == IDOK) {
             st->name = window_text(GetDlgItem(d, IDC_KN_NAME));
             if (st->name.empty()) { MessageBeep(MB_ICONWARNING); return TRUE; }
-            st->pq = IsDlgButtonChecked(d, IDC_KN_PQ) == BST_CHECKED;
+            if (st->level >= 0)
+                st->level = IsDlgButtonChecked(d, IDC_KN_PQ) != BST_CHECKED ? 0 : IsDlgButtonChecked(d, IDC_KN_HIGH) == BST_CHECKED ? 2 : 1;
             EndDialog(d, IDOK);
             return TRUE;
         }
@@ -878,7 +898,7 @@ void keys_refresh(HWND d) {
     HWND l = GetDlgItem(d, IDC_KS_LIST);
     ListView_DeleteAllItems(l);
     for (size_t i = 0; i < g_keys.size(); i++) {
-        std::wstring type = g_keys[i].pq ? T(S::KeysTypePq) : L"X25519";
+        std::wstring type = g_keys[i].level == 2 ? T(S::KeysTypeKem) : g_keys[i].level == 1 ? T(S::KeysTypePq) : L"X25519";
         LVITEMW it{};
         it.mask = LVIF_TEXT;
         it.iItem = (int)i;
@@ -934,7 +954,7 @@ INT_PTR CALLBACK keys_proc(HWND d, UINT msg, WPARAM wp, LPARAM) {
             KeyName kn;
             kn.name = vfmt(L"%ls %u", T(S::AcKindKey), (unsigned)g_keys.size() + 1);
             if (DialogBoxParamW(g_inst, MAKEINTRESOURCEW(IDD_KEYNAME), d, keyname_proc, (LPARAM)&kn) == IDOK) {
-                if (!new_stored_key(kn.name, kn.pq, error)) task_dialog(d, TD_ERROR_ICON, T(S::FailTitle), error);
+                if (!new_stored_key(kn.name, kn.level, error)) task_dialog(d, TD_ERROR_ICON, T(S::FailTitle), error);
                 keys_refresh(d);
             }
             return TRUE;
@@ -945,7 +965,7 @@ INT_PTR CALLBACK keys_proc(HWND d, UINT msg, WPARAM wp, LPARAM) {
             if (!pick_file(d, f, 2, path)) return TRUE;
             KeyName kn;
             kn.name = stem(path);
-            kn.pq = false;
+            kn.level = -1;
             if (DialogBoxParamW(g_inst, MAKEINTRESOURCEW(IDD_KEYNAME), d, keyname_proc, (LPARAM)&kn) == IDOK) {
                 if (!import_stored_key(path, kn.name, error)) task_dialog(d, TD_ERROR_ICON, T(S::FailTitle), error);
                 keys_refresh(d);
@@ -1500,7 +1520,7 @@ void check_proof(HWND owner) {
     }
     std::wstring text = fmt(S::ProofOkText, wide(r.path, strnlen(r.path, sizeof r.path)).c_str(), (unsigned long long)r.size, r.segment);
     if (r.is_signed) {
-        const wchar_t *alg = r.algorithm == 4 ? T(S::AlgHybrid) : r.algorithm == 5 ? T(S::AlgEnclave) : r.algorithm == 2 ? T(S::AlgP256)
+        const wchar_t *alg = r.algorithm == 4 ? T(S::AlgHybrid) : r.algorithm == 6 ? T(S::AlgComposite) : r.algorithm == 5 ? T(S::AlgEnclave) : r.algorithm == 2 ? T(S::AlgP256)
                              : r.algorithm == 3 ? T(S::AlgRsa) : T(S::AlgEd25519);
         text += L"\n" + fmt(S::ProofSigned, wide(r.signer, strnlen(r.signer, sizeof r.signer)).c_str(), date_time(r.signed_at).c_str(), alg);
     } else {
@@ -2474,7 +2494,8 @@ struct Args {
     std::shared_ptr<Access> access = std::make_shared<Access>();  // /to-pass, /to-key, /to-factor, /custodians…
     std::wstring arg_error;
     int level = 9;
-    bool strong = false, recovery = false, pq = false;
+    bool strong = false, recovery = false;
+    int pq = 0;  // /keygen: 1 /pq, 2 /pq-high (kem 2, XIZ 1.15)
     std::vector<std::wstring> passenv, keys;  // repeatable: custodians, recipients, factors
     bool quiet = false, keep_both = false;
 };
@@ -2802,10 +2823,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
             std::wstring file;
             next(file);
             std::string text;
-            std::vector<uint8_t> key(1216);
+            std::vector<uint8_t> key(kMaxPublicKey);
             size_t n = 0;
             int kind = read_all(file, text, 1 << 16) ? xiz_parse_public_key(text.data(), text.size(), key.data(), key.size(), &n) : XIZ_E_IO;
-            if (kind != XIZ_SECRET_X25519 && kind != XIZ_SECRET_XWING) { a.arg_error = file; continue; }
+            if (!public_kind_ok(kind)) { a.arg_error = file; continue; }
             key.resize(n);
             if (s == L"/to-key") {
                 AccessEntry e;
@@ -2817,7 +2838,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
             } else if (!a.access->entries.empty() && a.access->entries.back().kind == AccessEntry::Custodians) {
                 Custodian c;
                 c.label = stem(file);
-                c.type = kind == XIZ_SECRET_XWING ? XIZ_RECIPIENT_XWING : XIZ_RECIPIENT_X25519;
+                c.type = recipient_type(kind);
                 c.key = key;
                 a.access->entries.back().custodians.push_back(c);
             }
@@ -2847,7 +2868,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
         else if (s == L"/only") { std::wstring v; next(v); if (!a.access->entries.empty()) a.access->entries.back().folders.push_back(v); }
         else if (s == L"/label") { std::wstring v; next(v); if (!a.access->entries.empty()) a.access->entries.back().label = v; }
         else if (s == L"/keygen") { a.mode = s; next(a.archive); }  // archive = the key's name
-        else if (s == L"/pq") a.pq = true;
+        else if (s == L"/pq") a.pq = 1;
+        else if (s == L"/pq-high") a.pq = 2;
         else if (s == L"/ui-access" || s == L"/ui-keys") a.mode = s;
         else if (s == L"/entry") { std::wstring v; next(v); a.entries.push_back(v); }
         else if (s == L"/level") { std::wstring v; next(v); a.level = _wtoi(v.c_str()); }

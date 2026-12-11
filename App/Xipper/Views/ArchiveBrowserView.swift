@@ -951,8 +951,16 @@ private struct ArchiveInspector: View {
                                 }
                                 if s.isSecureEnclave {
                                     Text("Secure Enclave di un Mac, post-quantum: P-256 + ML-DSA-65").font(.caption).foregroundStyle(.secondary)
+                                } else if s.algorithm == 6 && !s.isUnknownAlgorithm {
+                                    Text("Post-quantum, livello alto: \(s.components.map(XizComposite.componentName).joined(separator: " + "))").font(.caption).foregroundStyle(.secondary)
                                 } else if s.isPostQuantum {
                                     Text("Post-quantum: Ed25519 + ML-DSA-65").font(.caption).foregroundStyle(.secondary)
+                                } else if !s.isUnknownAlgorithm {
+                                    Text("Firma classica: un computer quantistico potrebbe falsificarla").font(.caption).foregroundStyle(.secondary)
+                                }
+                                if info.postQuantum.downgradedSignatures.contains(s.segment) {
+                                    Text("Firmata solo con la metà Ed25519 di una chiave ibrida, senza la parte post-quantum: non è una firma post-quantum di quella chiave.")
+                                        .font(.caption).foregroundStyle(.orange)
                                 }
                                 SignerKey(text: s.publicKeyText, display: s.publicKeyDisplay)
                             }
@@ -999,10 +1007,22 @@ private struct ArchiveInspector: View {
                                 if access.hidden > 0 { LabeledContent("Cartelle chiuse", value: "\(access.hidden)") }
                             }
                             LabeledContent("File cancellabili", value: info.erasable ? String(localized: "Sì") : "No")
+                            postQuantumRow(info.postQuantum)
                             if !info.recipients.isEmpty {
                                 DisclosureGroup("Chi può aprirlo") {
                                     ForEach(Array(info.recipients.enumerated()), id: \.offset) { _, r in
-                                        Text(r.label.isEmpty ? String(localized: "senza nome") : r.label).font(.callout)
+                                        HStack {
+                                            Text(r.label.isEmpty ? String(localized: "senza nome") : r.label).font(.callout)
+                                            if r.kem == 2 {
+                                                Spacer()
+                                                Text("ML-KEM-1024").font(.caption).foregroundStyle(.secondary)
+                                                    .help("Post-quantum, livello alto (XIZ 1.15)")
+                                            } else if !r.quantumSafe {
+                                                Spacer()
+                                                Text("X25519").font(.caption).foregroundStyle(.orange)
+                                                    .help("Chiave classica: un computer quantistico potrebbe aprire quello che apre")
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -1084,6 +1104,23 @@ private struct ArchiveInspector: View {
     }
 
     /// "18 nov 2026 · Laboratorio · +2 ~1 −0", or the size when the version is not signed.
+    /// Post-quantum state of the encryption (weakest link over every path that opens the archive).
+    @ViewBuilder private func postQuantumRow(_ pq: XizPQReport) -> some View {
+        switch pq.encryption {
+        case .none: EmptyView()
+        case .complete:
+            LabeledContent("Post-quantum", value: String(localized: "Sì"))
+                .help("Ogni accesso è una password, un file chiave o una chiave X-Wing: resiste a un computer quantistico")
+        case .partial, .classical:
+            VStack(alignment: .leading, spacing: 2) {
+                LabeledContent("Post-quantum", value: pq.encryption == .partial ? String(localized: "Parziale") : "No")
+                let names = pq.exposed.map { $0.label.isEmpty ? String(localized: "senza nome") : $0.label }.formatted(.list(type: .and))
+                Text("Chi conserva una copia oggi potrà aprire con un computer quantistico quello che apre \(names), che usa chiavi X25519. Per proteggerlo, cifra di nuovo l'archivio con chiavi X-Wing.")
+                    .font(.caption).foregroundStyle(.orange)
+            }
+        }
+    }
+
     private func versionDetail(_ v: XizVersion) -> String {
         var parts: [String] = []
         if let d = v.date { parts.append(d.formatted(date: .abbreviated, time: .shortened)) }

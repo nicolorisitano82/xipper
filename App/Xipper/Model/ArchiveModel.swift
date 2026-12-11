@@ -75,7 +75,7 @@ final class ArchiveModel {
         let url = url
         let pw = password
         xizInfo = url.pathExtension.lowercased() == "xiz" || (try? ArchiveFormat.detect(url)) == .xiz
-            ? await Task.detached { try? Xipper.xizInfo(url) }.value : nil
+            ? await Task.detached { try? Xipper.xizInfo(url, knownSigningKeys: XizKeychain.list(.signing).map(\.publicKey)) }.value : nil
         // XIZ 1.3 for one of my identities: unlock it (Touch ID) before listing.
         if let info = xizInfo, info.hasDirectory, info.encrypted, info.matches(publicKeys: XizKeychain.list(.identity).map(\.publicKey)) {
             await KeyVault.unlockIdentities(for: url)

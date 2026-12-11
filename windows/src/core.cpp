@@ -80,7 +80,7 @@ std::wstring byte_size(uint64_t n) {
 void Credentials::wipe() {
     for (auto &p : passwords) SecureZeroMemory(p.data(), p.size());
     passwords.clear();
-    for (auto *v : {&identities, &pq_identities, &factors}) {
+    for (auto *v : {&identities, &pq_identities, &kem_identities, &factors}) {
         for (auto &k : *v) SecureZeroMemory(k.data(), k.size());
         v->clear();
     }
@@ -101,6 +101,7 @@ int Credentials::add_key_file(const std::wstring &path) {
     switch (kind) {
     case XIZ_SECRET_X25519: identities.push_back(k); given.push_back(fmt(S::GivenKey, file_name(path).c_str())); break;
     case XIZ_SECRET_XWING: pq_identities.push_back(k); given.push_back(fmt(S::GivenKeyPq, file_name(path).c_str())); break;
+    case XIZ_SECRET_KEM2: kem_identities.push_back(k); given.push_back(fmt(S::GivenKeyKem, file_name(path).c_str())); break;
     case XIZ_SECRET_FACTOR: factors.push_back(k); given.push_back(fmt(S::GivenFactor, file_name(path).c_str())); break;
     }
     if (kind > 0) kinds.push_back(kind);
@@ -147,6 +148,8 @@ static void open_options(const Credentials &c, xiz_open_options &o, std::vector<
     o.identity_count = c.identities.size();
     o.pq_identities = keys(c.pq_identities);
     o.pq_identity_count = c.pq_identities.size();
+    o.kem_identities = keys(c.kem_identities);
+    o.kem_identity_count = c.kem_identities.size();
     o.factors = keys(c.factors);
     o.factor_count = c.factors.size();
 }
@@ -234,11 +237,12 @@ std::vector<std::wstring> access_lines(xiz_archive *a) {
         case 2: l = st.label[0] ? fmt(S::AccPasswordLabel, label(st).c_str()) : T(S::AccPassword); break;
         case 3: l = fmt(S::AccKey, label(st).c_str()); break;
         case 6: l = fmt(S::AccKeyPq, label(st).c_str()); break;
+        case 10: l = fmt(st.kem == 2 ? S::AccKeyKem : S::AccKeyPq, label(st).c_str()); break;
         case 8: l = T(S::AccPasswordFactor); break;
         case 4: {
             std::wstring names;
             for (auto &sh : all)
-                if ((sh.type == 5 || sh.type == 7) && sh.threshold_id == st.threshold_id)
+                if ((sh.type == 5 || sh.type == 7 || sh.type == 11) && sh.threshold_id == st.threshold_id)
                     names += (names.empty() ? L"" : L", ") + label(sh) + (sh.opened ? T(S::AccOpened) : L"");
             l = fmt(S::AccThreshold, st.k, st.n, names.c_str());
             break;
@@ -246,6 +250,7 @@ std::vector<std::wstring> access_lines(xiz_archive *a) {
         default: continue;
         }
         if (st.opened && st.type != 4) l += T(S::AccOpened);
+        if (!st.quantum_safe) l += T(S::AccNotPq);
         lines.push_back(L"\x2022 " + l);
     }
     return lines;
@@ -284,6 +289,17 @@ std::vector<SigRow> signatures(xiz_archive *a) {
         case 3: r.algorithm = T(S::AlgRsa); r.fingerprint = L"sha256:" + hex(sg.certificate_sha256, 32); break;
         case 4: r.algorithm = T(S::AlgHybrid); r.fingerprint = L"xizsigpq1:" + hex(sg.key_sha256, 16); break;
         case 5: r.algorithm = T(S::AlgEnclave); r.fingerprint = L"xizsigse1:" + hex(sg.key_sha256, 16); break;
+        case 6: {  /* composite (XIZ 1.15): its components */
+            static const wchar_t *cn[] = {L"?", L"Ed25519", L"ECDSA P-256", L"RSA", L"P-256"};
+            std::wstring parts;
+            for (int i = 0; i < sg.component_count; i++) {
+                int c = sg.components[i];
+                parts += (i ? L" + " : L"") + std::wstring(c <= 4 ? cn[c] : c == 16 ? L"ML-DSA-65" : c == 17 ? L"ML-DSA-87" : L"?");
+            }
+            r.algorithm = parts + L", " + T(S::AlgComposite);
+            r.fingerprint = L"xizsigc1:" + hex(sg.key_sha256, 16);
+            break;
+        }
         default: r.algorithm = vfmt(L"#%d", sg.algorithm);
         }
         rows.push_back(r);
@@ -333,6 +349,14 @@ std::wstring properties_text(const Archive &ar) {
         l.push_back(T(S::PropAccess));
         for (auto &x : acc) l.push_back(L"  " + x);
     }
+    xiz_pq_report pq;
+    xiz_error pe;
+    bool have_pq = xiz_pq_status(ar.a, &pq, &pe) == XIZ_OK;
+    if (have_pq && pq.encryption != XIZ_PQ_NONE) {
+        std::wstring state = pq.encryption == XIZ_PQ_COMPLETE ? T(S::PqComplete)
+                             : pq.encryption == XIZ_PQ_PARTIAL ? fmt(S::PqPartial, (unsigned)pq.exposed) : T(S::PqClassical);
+        l.push_back(fmt(S::PropPq, state.c_str()));
+    }
     if (signed_n) {
         l.push_back(L"");
         l.push_back(std::wstring(T(S::SigTitle)) + L":");
@@ -341,6 +365,10 @@ std::wstring properties_text(const Archive &ar) {
             const wchar_t *state = r.unknown ? T(S::SigUnknown) : !r.valid ? T(S::SigInvalid) : !r.chained ? T(S::SigBroken) : T(S::SigValid);
             l.push_back(vfmt(L"  #%u  ", r.segment) + r.signer + L"  " + r.date + L"  " + r.algorithm + L"  " + state +
                         (r.timestamp ? T(S::SigTimestamp) : L"") + L"  " + r.fingerprint);
+        }
+        if (have_pq) {
+            l.push_back(fmt(S::PropPqSigs, pq.pq_signatures, pq.classical_signatures));
+            if (pq.downgraded_signatures) l.push_back(fmt(S::SigDowngraded, pq.first_downgraded));
         }
     }
     std::wstring s;
@@ -598,7 +626,7 @@ bool build_access(const Access &a, AccessBuild &b, std::wstring &error) {
             r.password = keep(e.password);
             r.factor = e.has_factor ? e.factor.data() : nullptr;
         } else {
-            r.type = e.key_type == XIZ_SECRET_XWING ? XIZ_RECIPIENT_XWING : XIZ_RECIPIENT_X25519;
+            r.type = recipient_type(e.key_type);
             r.public_key = e.key.data();
         }
         groups_of(e, r.groups, r.group_count);
@@ -679,7 +707,7 @@ std::vector<StoredKey> stored_keys() {
         if (read_file(d + L"\\" + k.name + L".pub", pub)) {
             while (!pub.empty() && (pub.back() == '\n' || pub.back() == '\r')) pub.pop_back();
             k.pub = wide(pub);
-            k.pq = pub.rfind("xizpq1", 0) == 0;
+            k.level = pub.rfind("xizkem1", 0) == 0 ? 2 : pub.rfind("xizpq1", 0) == 0 ? 1 : 0;
         }
         keys.push_back(k);
     } while (FindNextFileW(h, &fd));
@@ -692,10 +720,10 @@ static bool valid_name(const std::wstring &n) {
     return !n.empty() && n.size() < 100 && n.find_first_of(L"<>:\"/\\|?*") == std::wstring::npos && n.back() != L'.' && n.back() != L' ';
 }
 
-bool new_stored_key(const std::wstring &name, bool pq, std::wstring &error) {
+bool new_stored_key(const std::wstring &name, int level, std::wstring &error) {
     if (!valid_name(name)) { error = name; return false; }
-    char sec[64], pub[1700];
-    if (xiz_generate_identity(pq ? 1 : 0, sec, sizeof sec, pub, sizeof pub) != XIZ_OK) { error = L"keygen"; return false; }
+    char sec[96], pub[2200];
+    if (xiz_generate_identity(level, sec, sizeof sec, pub, sizeof pub) != XIZ_OK) { error = L"keygen"; return false; }
     bool ok = store_secret(name, sec, std::string(pub) + "\n", error);
     SecureZeroMemory(sec, sizeof sec);
     return ok;
@@ -708,8 +736,8 @@ bool import_stored_key(const std::wstring &path, const std::wstring &name, std::
     Secret s{};
     int kind = xiz_parse_secret(text.data(), text.size(), s.data());
     SecureZeroMemory(s.data(), s.size());
-    char pub[1700];
-    if ((kind != XIZ_SECRET_X25519 && kind != XIZ_SECRET_XWING) || xiz_public_from_secret(text.data(), text.size(), pub, sizeof pub) != XIZ_OK) {
+    char pub[2200];
+    if (!public_kind_ok(kind) || xiz_public_from_secret(text.data(), text.size(), pub, sizeof pub) != XIZ_OK) {
         SecureZeroMemory(text.data(), text.size());
         error = T(S::CrKeyInvalid);
         return false;
@@ -742,6 +770,7 @@ void add_stored_identities(Credentials &c) {
         SecureZeroMemory(secret.data(), secret.size());
         if (kind == XIZ_SECRET_X25519) c.identities.push_back(s);
         else if (kind == XIZ_SECRET_XWING) c.pq_identities.push_back(s);
+        else if (kind == XIZ_SECRET_KEM2) c.kem_identities.push_back(s);
         else continue;
         c.given.push_back(fmt(S::GivenStored, k.name.c_str()));
         c.kinds.push_back(kind);

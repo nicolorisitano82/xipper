@@ -33,10 +33,11 @@ struct Credentials {
     std::vector<std::string> passwords;  // NFC, UTF-8: the password, or several custodians'
     std::vector<Secret> identities;      // X25519 secret keys (XIZ 1.3 recipients)
     std::vector<Secret> pq_identities;   // X-Wing seeds (XIZ 1.7)
+    std::vector<Secret> kem_identities;  // kem 2 seeds: ML-KEM-1024 + X25519 (XIZ 1.15)
     std::vector<Secret> factors;         // second factors (XIZ 1.14)
     std::vector<std::wstring> given;     // what the user gave, for the dialogs (no secrets)
     std::vector<int> kinds;              // for each `given`: 0 password, else XIZ_SECRET_*
-    bool empty() const { return passwords.empty() && identities.empty() && pq_identities.empty() && factors.empty(); }
+    bool empty() const { return passwords.empty() && identities.empty() && pq_identities.empty() && kem_identities.empty() && factors.empty(); }
     void add_password(const std::wstring &typed);
     // A key file of any kind; returns its XIZ_SECRET_* kind or a negative status.
     int add_key_file(const std::wstring &path);
@@ -106,7 +107,7 @@ struct Conflict {
 
 struct Custodian {
     std::wstring label;
-    int type = XIZ_RECIPIENT_PASSWORD;   // or XIZ_RECIPIENT_X25519, XIZ_RECIPIENT_XWING
+    int type = XIZ_RECIPIENT_PASSWORD;   // or XIZ_RECIPIENT_X25519, XIZ_RECIPIENT_XWING, XIZ_RECIPIENT_KEM
     std::string password;                // NFC, UTF-8
     std::vector<uint8_t> key;            // public key
 };
@@ -118,7 +119,7 @@ struct AccessEntry {
     std::string password;                // Password: NFC, UTF-8
     bool has_factor = false;
     Secret factor{};                     // Password with a second factor
-    int key_type = 0;                    // Key: XIZ_SECRET_X25519 or XIZ_SECRET_XWING
+    int key_type = 0;                    // Key: XIZ_SECRET_X25519, XIZ_SECRET_XWING or XIZ_SECRET_KEM2
     std::vector<uint8_t> key;
     int k = 2;                           // Custodians: k of custodians.size()
     std::vector<Custodian> custodians;
@@ -149,10 +150,18 @@ bool build_access(const Access &a, AccessBuild &b, std::wstring &error);
 // user) in %APPDATA%\XipperXIZ\keys, public texts next to them.
 struct StoredKey {
     std::wstring name, pub, file;
-    bool pq = false;
+    int level = 0;                       // 0 X25519, 1 X-Wing (xizpq1), 2 kem 2 (xizkem1, XIZ 1.15)
 };
+
+// Public keys senders may use: XIZ_SECRET_X25519, _XWING, _KEM2; their recipient type and label.
+inline bool public_kind_ok(int kind) { return kind == XIZ_SECRET_X25519 || kind == XIZ_SECRET_XWING || kind == XIZ_SECRET_KEM2; }
+inline int recipient_type(int kind) {
+    return kind == XIZ_SECRET_XWING ? XIZ_RECIPIENT_XWING : kind == XIZ_SECRET_KEM2 ? XIZ_RECIPIENT_KEM : XIZ_RECIPIENT_X25519;
+}
+// The largest public key: kem 2, 1601 bytes.
+constexpr size_t kMaxPublicKey = 1601;
 std::vector<StoredKey> stored_keys();
-bool new_stored_key(const std::wstring &name, bool pq, std::wstring &error);
+bool new_stored_key(const std::wstring &name, int level, std::wstring &error);  // level as StoredKey
 bool import_stored_key(const std::wstring &path, const std::wstring &name, std::wstring &error);
 bool export_stored_key(const StoredKey &k, const std::wstring &path, std::wstring &error);
 bool delete_stored_key(const StoredKey &k);

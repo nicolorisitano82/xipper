@@ -40,6 +40,13 @@ struct XizAccessDraft {
     var erasable = false
     /// Keychain signing key ("" = do not sign).
     var signingKey = UserDefaults.standard.string(forKey: PrefKey.xizSigningKey) ?? ""
+    /// Only post-quantum keys (X-Wing) and passwords: X25519 keys are refused.
+    var requirePostQuantum = UserDefaults.standard.bool(forKey: PrefKey.xizRequirePostQuantum)
+
+    /// Recipients and custodian groups a quantum computer could open (X25519 keys), by name.
+    var classicalPaths: [String] {
+        ((try? access())?.classicalPaths ?? []).map { $0.isEmpty ? String(localized: "senza nome") : $0 }
+    }
 
     var hasAccess: Bool { !folders.isEmpty || !recipients.isEmpty || !custodians.isEmpty || erasable }
     var isConfigured: Bool { hasAccess || !signingKey.isEmpty }
@@ -73,6 +80,9 @@ struct XizAccessDraft {
         let known = Set(folderNames)
         let unknown = (recipients.compactMap(\.folders) + custodians.compactMap(\.folders)).flatMap { $0 }.filter { !known.contains($0) }
         if let name = unknown.first { out.append(String(localized: "La cartella riservata «\(name)» non esiste più: aggiorna chi può aprirla.")) }
+        if requirePostQuantum, !classicalPaths.isEmpty {
+            out.append(String(localized: "Solo post-quantum: \(classicalPaths.formatted(.list(type: .and))) usa chiavi X25519. Usa chiavi X-Wing (xizpq1…) o una password."))
+        }
         if hasAccess && recipients.isEmpty && custodians.isEmpty && !hasPassword {
             out.append(String(localized: "Serve almeno un destinatario, un gruppo di custodi o una password."))
         }
@@ -119,6 +129,11 @@ struct XizAccessSheet: View {
                 if !problems.isEmpty {
                     Section {
                         ForEach(problems, id: \.self) { Label($0, systemImage: "exclamationmark.triangle").foregroundStyle(.orange) }
+                    }
+                } else if !draft.classicalPaths.isEmpty {
+                    Section {
+                        Label("Non post-quantum: \(draft.classicalPaths.formatted(.list(type: .and))) usa chiavi X25519. Chi conserva una copia dell'archivio potrà aprire con un computer quantistico quello che queste chiavi aprono. Meglio chiavi X-Wing (xizpq1…).",
+                              systemImage: "exclamationmark.shield").foregroundStyle(.orange)
                     }
                 }
             }
@@ -231,6 +246,11 @@ struct XizAccessSheet: View {
 
     private var optionsSection: some View {
         Section {
+            Toggle(isOn: $draft.requirePostQuantum) {
+                Text("Solo post-quantum")
+                Text("Rifiuta le chiavi X25519: ogni accesso deve essere una password o una chiave X-Wing, così l'archivio resiste a un computer quantistico.")
+            }
+            .onChange(of: draft.requirePostQuantum) { _, on in UserDefaults.standard.set(on, forKey: PrefKey.xizRequirePostQuantum) }
             Toggle(isOn: $draft.erasable) {
                 Text("File cancellabili")
                 Text("Ogni file ha una chiave propria: «Cancella definitivamente» lo rende illeggibile in tutte le versioni dell'archivio. Le copie fatte prima della cancellazione lo conservano.")

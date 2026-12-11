@@ -35,7 +35,7 @@ extern "C" {
 
 #define XIZ_LIB_VERSION "0.1.0"
 /* Highest XIZ minor version this library reads. */
-#define XIZ_FORMAT_MINOR 14
+#define XIZ_FORMAT_MINOR 15
 
 /* ------------------------------------------------------------------ errors */
 
@@ -105,6 +105,10 @@ typedef struct xiz_open_options {
      * nothing else opens the archive, xiz_open fails with XIZ_E_FACTOR_REQUIRED. */
     const uint8_t (*factors)[32];
     size_t factor_count;
+    /* KEM recipients (XIZ 1.15, §26.1): kem 2 (ML-KEM-1024 + X25519) secret seeds, the 32 bytes of
+     * XIZ-SECRET-KEY-KEM-1-… after its kem byte (xiz_parse_secret returns XIZ_SECRET_KEM2). */
+    const uint8_t (*kem_identities)[32];
+    size_t kem_identity_count;
 } xiz_open_options;
 
 /* XIZ 1.14 (§24): a type 9 key commitment is checked against every unwrapped key, and an archive with
@@ -118,14 +122,17 @@ typedef struct xiz_open_options {
 #define XIZ_SECRET_X25519 1
 #define XIZ_SECRET_XWING  2
 #define XIZ_SECRET_FACTOR 3
+#define XIZ_SECRET_KEM2   4   /* XIZ-SECRET-KEY-KEM-1-… with kem 2 (ML-KEM-1024 + X25519), for `kem_identities` */
 XIZ_API int xiz_parse_secret(const char *text, size_t len, uint8_t out[32]);
 
-/* Recipients' public keys (text forms of §13.3, §17): xizpk1… and age1… (X25519, 32 bytes),
- * xizpq1… and age1pq1… (X-Wing, 1216 bytes). Returns XIZ_SECRET_X25519 or XIZ_SECRET_XWING, the key
- * in `out` (cap at least 1216) and its length; XIZ_E_ARG when malformed. */
+/* Recipients' public keys (text forms of §13.3, §17, §26.1): xizpk1… and age1… (X25519, 32 bytes),
+ * xizpq1… and age1pq1… (X-Wing, 1216 bytes), xizkem1… (kem 2, 1601 bytes: kem ‖ ML-KEM-1024 ‖ X25519).
+ * Returns XIZ_SECRET_X25519, XIZ_SECRET_XWING or XIZ_SECRET_KEM2, the key in `out` (cap at least 1216;
+ * 1601 for xizkem1…) and its length; XIZ_E_ARG when malformed. */
 XIZ_API int xiz_parse_public_key(const char *text, size_t len, uint8_t *out, size_t cap, size_t *out_len);
-/* A new identity: the secret text (XIZ-SECRET-KEY-1-… or XIZ-SECRET-KEY-PQ-1-…, cap 64) and the
- * public one to give senders (xizpk1…, cap 64; xizpq1…, cap 1700). */
+/* A new identity: post_quantum 0 X25519, 1 X-Wing, 2 kem 2 (ML-KEM-1024 + X25519, XIZ 1.15). The
+ * secret text (XIZ-SECRET-KEY-1-…, -PQ-1-… or -KEM-1-…, cap 72) and the public one to give senders
+ * (xizpk1…, cap 64; xizpq1…, cap 1700; xizkem1…, cap 2200). */
 XIZ_API int xiz_generate_identity(int post_quantum, char *secret, size_t secret_cap, char *pub, size_t pub_cap);
 /* The public text of a secret key text. */
 XIZ_API int xiz_public_from_secret(const char *secret_text, size_t len, char *pub, size_t cap);
@@ -408,9 +415,30 @@ typedef struct xiz_stanza {
     const char *label;           /* visible label (types 2–7), "" otherwise */
     int opened;                  /* a credential opened it */
     int threshold_id, k, n, x;   /* threshold (4) and share (5, 7) */
+    int quantum_safe;            /* a quantum computer cannot open it: a password, a key file or an
+                                    X-Wing key (0 for X25519, types 3 and 5 kind 2); for a threshold
+                                    (4): fewer than k of its custodians are on X25519 */
+    int kem;                     /* KEM stanzas (10, 11, XIZ 1.15): the kem (2 = ML-KEM-1024 + X25519);
+                                    a kem this version does not know cannot be opened here */
 } xiz_stanza;
 
 XIZ_API size_t xiz_stanza_count(const xiz_archive *a);
+
+/* Post-quantum status (STUDIO_XIZ_POSTQUANTUM phase 0), from the public parts only. Weakest link:
+ * one X25519 recipient, or a k-of-n group with k custodians on X25519, exposes what it opens. */
+enum { XIZ_PQ_NONE = 0,       /* not encrypted */
+       XIZ_PQ_COMPLETE = 1,   /* every path is a password, a key file or X-Wing */
+       XIZ_PQ_PARTIAL = 2,    /* at least one classical path, and at least one that is not */
+       XIZ_PQ_CLASSICAL = 3 };/* every path is classical */
+typedef struct xiz_pq_report {
+    int encryption;              /* XIZ_PQ_* */
+    size_t exposed;              /* classical paths: stanzas with quantum_safe == 0 (types 3, 4) */
+    uint32_t pq_signatures;      /* segments signed with algorithm 4, 5, or 6 with a post-quantum component */
+    uint32_t classical_signatures; /* segments signed with algorithm 1, 2 or 3 */
+    uint32_t downgraded_signatures; /* algorithm 1 with the Ed25519 half of a hybrid key (4) of the same archive */
+    uint32_t first_downgraded;   /* the first such segment (valid when downgraded_signatures > 0) */
+} xiz_pq_report;
+XIZ_API int xiz_pq_status(xiz_archive *a, xiz_pq_report *out, xiz_error *err);
 XIZ_API int xiz_get_stanza(const xiz_archive *a, size_t i, xiz_stanza *out);
 
 typedef struct xiz_signature {
@@ -419,18 +447,24 @@ typedef struct xiz_signature {
     int valid;                   /* the signature verifies over the segment (§13.5) */
     int chained;                 /* `previous` equals the previous segment's chained digest */
     char label[256];
-    uint8_t public_key[32];      /* algorithm 1: the Ed25519 key; 4: its Ed25519 half */
+    uint8_t public_key[32];      /* algorithm 1: the Ed25519 key; 4: its Ed25519 half; 6: the Ed25519
+                                    component, if any (else zeros) */
     int64_t time;
     int has_timestamp;           /* an RFC 3161 token is present (not verified by libxiz) */
     uint32_t timestamp_length;
     uint8_t chained_digest[32];
     int algorithm;               /* 1 Ed25519, 2 ECDSA P-256 + X.509, 3 RSA PKCS#1 v1.5 + X.509,
                                     4 hybrid Ed25519 + ML-DSA-65 (§22), 5 Secure Enclave P-256 +
-                                    ML-DSA-65 (§23) */
+                                    ML-DSA-65 (§23), 6 composite (XIZ 1.15, §26.2) */
     uint8_t certificate_sha256[32]; /* algorithms 2, 3: SHA-256 of the signer certificate (DER) */
     uint32_t chain_count;        /* certificates in the record; the chain is not validated by libxiz */
-    uint8_t key_sha256[32];      /* algorithms 4, 5: SHA-256 of the whole key (its fingerprint) */
+    uint8_t key_sha256[32];      /* algorithms 4, 5, 6: SHA-256 of the whole key (its fingerprint) */
     int unknown_algorithm;       /* signed with an algorithm this libxiz does not know: not verified */
+    /* algorithm 6: its components (1 Ed25519, 2 ECDSA + X.509, 3 RSA + X.509, 4 P-256, 16 ML-DSA-65,
+     * 17 ML-DSA-87; others unknown here) and how many this libxiz does not know */
+    uint8_t components[4];
+    int component_count;
+    int unknown_components;
 } xiz_signature;
 
 /* Signatures of every segment, oldest first. Needs no key. For archives without a directory,
@@ -474,6 +508,8 @@ typedef struct xiz_writer xiz_writer;
 #define XIZ_RECIPIENT_X25519          3   /* public key, 32 bytes */
 #define XIZ_RECIPIENT_XWING           6   /* post-quantum public key, 1216 bytes (§17) */
 #define XIZ_RECIPIENT_PASSWORD_FACTOR 8   /* password and a 32-byte second factor (§24.3) */
+#define XIZ_RECIPIENT_KEM            10   /* KEM public key kem ‖ key: kem 2, 1601 bytes (XIZ 1.15, §26.1);
+                                             custodians of this type are written as type 11 */
 
 typedef struct xiz_group_spec {     /* groups 1, 2…; group 0 is everything else */
     const char *name;
@@ -485,13 +521,13 @@ typedef struct xiz_recipient {
     int type;                       /* XIZ_RECIPIENT_* */
     const char *label;              /* visible to anyone, at most 255 bytes */
     const char *password;           /* PASSWORD, PASSWORD_FACTOR: UTF-8 in NFC (§24.2) */
-    const uint8_t *public_key;      /* X25519, XWING */
+    const uint8_t *public_key;      /* X25519, XWING, KEM */
     const uint8_t *factor;          /* PASSWORD_FACTOR: 32 bytes */
     const uint16_t *groups;         /* the groups it opens; NULL: every group */
     size_t group_count;
 } xiz_recipient;
 
-typedef struct xiz_custodian {      /* one share of a threshold: PASSWORD, X25519 or XWING */
+typedef struct xiz_custodian {      /* one share of a threshold: PASSWORD, X25519, XWING or KEM */
     int type;
     const char *label;
     const char *password;

@@ -81,14 +81,19 @@ public struct XizIdentity: Sendable {
     enum Key: Sendable {
         case x25519(Curve25519.KeyAgreement.PrivateKey)
         case xwing(XWingMLKEM768X25519.PrivateKey)
+        /// XIZ 1.15 kem 2, ML-KEM-1024 + X25519 (§26.1): `xizkem1…`, `XIZ-SECRET-KEY-KEM-1-…`.
+        case kem2(XizKEM.Kem2Key)
     }
     let key: Key
 
-    public var isPostQuantum: Bool { if case .xwing = key { true } else { false } }
+    public var isPostQuantum: Bool { if case .x25519 = key { false } else { true } }
+    /// ML-KEM-1024 + X25519 (category 5), the "high" level.
+    public var isHighLevel: Bool { if case .kem2 = key { true } else { false } }
     public var publicKey: [UInt8] {
         switch key {
         case let .x25519(k): Array(k.publicKey.rawRepresentation)
         case let .xwing(k): Array(k.publicKey.rawRepresentation)
+        case let .kem2(k): k.publicKey
         }
     }
     public var publicText: String { Self.publicText(publicKey) }
@@ -96,11 +101,13 @@ public struct XizIdentity: Sendable {
         switch key {
         case let .x25519(k): Self.secretPrefix + Base64URL.encode(Array(k.rawRepresentation))
         case let .xwing(k): Self.pqSecretPrefix + Base64URL.encode(Array(k.seedRepresentation))
+        case let .kem2(k): Self.kemSecretPrefix + Base64URL.encode([XizKEM.mlkem1024X25519] + k.seed)
         }
     }
 
     static let publicPrefix = "xizpk1", secretPrefix = "XIZ-SECRET-KEY-1-"
     static let pqPublicPrefix = "xizpq1", pqSecretPrefix = "XIZ-SECRET-KEY-PQ-1-"
+    static let kemPublicPrefix = "xizkem1", kemSecretPrefix = "XIZ-SECRET-KEY-KEM-1-"
     /// X-Wing sizes: public (encapsulation) key and ciphertext.
     static let xwingPublicKeySize = 1216, xwingCiphertextSize = 1120
 
@@ -108,7 +115,20 @@ public struct XizIdentity: Sendable {
     public init(postQuantum: Bool = false) {
         key = postQuantum ? .xwing(try! XWingMLKEM768X25519.PrivateKey.generate()) : .x25519(Curve25519.KeyAgreement.PrivateKey())
     }
+    /// A new ML-KEM-1024 + X25519 identity (XIZ 1.15, kem 2): the "high" post-quantum level.
+    public static func highLevel() -> XizIdentity { XizIdentity(key: .kem2(XizKEM.Kem2Key.generate())) }
+    init(key: Key) { self.key = key }
     public init(secretText: String) throws {
+        if let line = Self.keyLine(secretText, prefix: Self.kemSecretPrefix) {
+            guard let raw = Base64URL.decode(String(line.dropFirst(Self.kemSecretPrefix.count))), raw.count == 33 else {
+                throw XipperError.invalidArgument("not an XIZ secret key")
+            }
+            guard raw[0] == XizKEM.mlkem1024X25519 else {
+                throw XipperError.invalidArgument("a KEM key of kind \(raw[0]): it needs a newer Xipper")
+            }
+            key = .kem2(try XizKEM.Kem2Key(seed: Array(raw[1...])))
+            return
+        }
         for (prefix, pq) in [("AGE-SECRET-KEY-PQ-1", true), ("AGE-SECRET-KEY-1", false)] {
             // age writes identities in upper case; Bech32 also allows all lower case.
             guard let line = Self.keyLine(secretText, prefix: prefix) ?? Self.keyLine(secretText, prefix: prefix.lowercased())
@@ -147,6 +167,18 @@ public struct XizIdentity: Sendable {
             }
             throw XipperError.invalidArgument("not a valid age recipient: \(t.prefix(60))")
         }
+        if t.hasPrefix(kemPublicPrefix) {
+            guard let raw = Base64URL.decode(String(t.dropFirst(kemPublicPrefix.count))), !raw.isEmpty else {
+                throw XipperError.invalidArgument("not an XIZ public key: \(t.prefix(60))")
+            }
+            guard raw[0] == XizKEM.mlkem1024X25519 else {
+                throw XipperError.invalidArgument("a KEM key of kind \(raw[0]): it needs a newer Xipper")
+            }
+            guard XizKEM.isKEMPublicKey(raw), (try? MLKEM1024.PublicKey(rawRepresentation: raw[1..<1569])) != nil else {
+                throw XipperError.invalidArgument("not an XIZ public key: \(t.prefix(60))")
+            }
+            return raw
+        }
         for (prefix, size) in [(publicPrefix, 32), (pqPublicPrefix, xwingPublicKeySize)] where t.hasPrefix(prefix) {
             if let raw = Base64URL.decode(String(t.dropFirst(prefix.count))), raw.count == size,
                size == 32 || (try? XWingMLKEM768X25519.PublicKey(rawRepresentation: raw)) != nil {
@@ -157,7 +189,7 @@ public struct XizIdentity: Sendable {
     }
 
     public static func publicText(_ raw: [UInt8]) -> String {
-        (raw.count == 32 ? publicPrefix : pqPublicPrefix) + Base64URL.encode(raw)
+        (raw.count == 32 ? publicPrefix : XizKEM.isKEMPublicKey(raw) ? kemPublicPrefix : pqPublicPrefix) + Base64URL.encode(raw)
     }
 
     /// The first line starting with `prefix` (key files carry comments).
@@ -168,7 +200,8 @@ public struct XizIdentity: Sendable {
 
     /// Key file contents: comments with the public key, then the secret.
     public var fileText: String {
-        let kind = isPostQuantum ? "X-Wing, ML-KEM-768 + X25519, post-quantum" : "X25519"
+        let kind = isHighLevel ? "ML-KEM-1024 + X25519, post-quantum, high level (XIZ 1.15)"
+            : isPostQuantum ? "X-Wing, ML-KEM-768 + X25519, post-quantum" : "X25519"
         return "# XIZ identity (\(kind)), created \(ISO8601DateFormatter().string(from: Date()))\n# public key: \(publicText)\n\(secretText)\n"
     }
 }
@@ -180,15 +213,28 @@ public struct XizSigningKey: Sendable {
     public let privateKey: Curve25519.Signing.PrivateKey
     /// The ML-DSA-65 half of a hybrid key.
     public let postQuantumKey: MLDSA65.PrivateKey?
-    public var isPostQuantum: Bool { postQuantumKey != nil }
+    /// The ML-DSA-87 component of a composite key (XIZ 1.15, algorithm 6, §26.2): the high level.
+    public let highLevelKey: MLDSA87.PrivateKey?
+    public var isPostQuantum: Bool { postQuantumKey != nil || highLevelKey != nil }
+    public var isHighLevel: Bool { highLevelKey != nil }
+    /// The record's algorithm: 1 Ed25519, 4 hybrid, 6 composite Ed25519 + ML-DSA-87.
+    var recordAlgorithm: UInt8 { highLevelKey != nil ? 6 : postQuantumKey != nil ? 4 : 1 }
     /// The Ed25519 public key (also of a hybrid key: AEA signatures and proofs of older readers use it).
     public var publicKey: [UInt8] { Array(privateKey.publicKey.rawRepresentation) }
     /// The key a segment's signature record carries: Ed25519, or Ed25519 ‖ ML-DSA-65 (1984 bytes).
     public var recordKey: [UInt8] {
-        publicKey + (postQuantumKey.map { Array($0.publicKey.rawRepresentation) } ?? [])
+        if let h = highLevelKey {
+            return XizComposite.encodeKey([.init(id: XizComposite.ed25519, key: publicKey),
+                                           .init(id: XizComposite.mldsa87, key: Array(h.publicKey.rawRepresentation))])
+        }
+        return publicKey + (postQuantumKey.map { Array($0.publicKey.rawRepresentation) } ?? [])
     }
     public var publicText: String { Self.publicText(recordKey) }
     public var secretText: String {
+        if let h = highLevelKey {  // count, then (component, seed of 32 bytes)…
+            return Self.compositeSecretPrefix + Base64URL.encode([2, XizComposite.ed25519] + Array(privateKey.rawRepresentation)
+                                                                 + [XizComposite.mldsa87] + Array(h.seedRepresentation))
+        }
         if let pq = postQuantumKey {
             return Self.pqSecretPrefix + Base64URL.encode(Array(privateKey.rawRepresentation) + Array(pq.seedRepresentation))
         }
@@ -197,6 +243,7 @@ public struct XizSigningKey: Sendable {
 
     static let publicPrefix = "xizsig1", secretPrefix = "XIZ-SIGNING-KEY-1-"
     static let pqPublicPrefix = "xizsigpq1", pqSecretPrefix = "XIZ-SIGNING-KEY-PQ-1-"
+    static let compositePublicPrefix = "xizsigc1", compositeSecretPrefix = "XIZ-SIGNING-KEY-C-1-"
     static let mldsaPublicKeySize = 1952, mldsaSignatureSize = 3309
     static let hybridKeySize = 32 + mldsaPublicKeySize, hybridSignatureSize = 64 + mldsaSignatureSize
     /// FIPS 204 context of the ML-DSA half: binds it to this use.
@@ -206,15 +253,37 @@ public struct XizSigningKey: Sendable {
     public init(postQuantum: Bool = false) {
         privateKey = Curve25519.Signing.PrivateKey()
         postQuantumKey = postQuantum ? try! MLDSA65.PrivateKey() : nil
+        highLevelKey = nil
+    }
+
+    /// A new composite key, Ed25519 + ML-DSA-87 (XIZ 1.15, algorithm 6): the high level.
+    public static func highLevel() -> XizSigningKey { XizSigningKey(ed: Curve25519.Signing.PrivateKey(), high: try! MLDSA87.PrivateKey()) }
+    init(ed: Curve25519.Signing.PrivateKey, high: MLDSA87.PrivateKey) {
+        privateKey = ed
+        postQuantumKey = nil
+        highLevelKey = high
     }
 
     public init(secretText: String) throws {
+        if let line = XizIdentity.keyLine(secretText, prefix: Self.compositeSecretPrefix) {
+            guard let raw = Base64URL.decode(String(line.dropFirst(Self.compositeSecretPrefix.count))) else {
+                throw XipperError.invalidArgument("not an XIZ signing key")
+            }
+            guard raw.count == 67, raw[0] == 2, raw[1] == XizComposite.ed25519, raw[34] == XizComposite.mldsa87 else {
+                throw XipperError.invalidArgument("a composite signing key this version cannot use: it needs a newer Xipper")
+            }
+            privateKey = try Curve25519.Signing.PrivateKey(rawRepresentation: raw[2..<34])
+            postQuantumKey = nil
+            highLevelKey = try MLDSA87.PrivateKey(seedRepresentation: raw[35..<67], publicKey: nil)
+            return
+        }
         if let line = XizIdentity.keyLine(secretText, prefix: Self.pqSecretPrefix) {
             guard let raw = Base64URL.decode(String(line.dropFirst(Self.pqSecretPrefix.count))), raw.count == 64 else {
                 throw XipperError.invalidArgument("not an XIZ signing key")
             }
             privateKey = try Curve25519.Signing.PrivateKey(rawRepresentation: raw[0..<32])
             postQuantumKey = try MLDSA65.PrivateKey(seedRepresentation: raw[32..<64], publicKey: nil)
+            highLevelKey = nil
             return
         }
         guard let line = XizIdentity.keyLine(secretText, prefix: Self.secretPrefix),
@@ -223,12 +292,14 @@ public struct XizSigningKey: Sendable {
         }
         privateKey = try Curve25519.Signing.PrivateKey(rawRepresentation: raw)
         postQuantumKey = nil
+        highLevelKey = nil
     }
 
     /// For people: the key itself (`xizsig1…`, 52 characters), or for a hybrid key, whose text is
     /// 2.6 KB, `xizsigpq1:` and the first 128 bits of its SHA-256.
     public static func displayText(_ key: [UInt8]) -> String {
         if key.count == XizEnclaveSigningKey.recordKeySize { return XizEnclaveSigningKey.displayText(key) }
+        if XizComposite.isKey(key) { return compositePublicPrefix + ":" + Xiz.sha256(key).prefix(16).map { String(format: "%02x", $0) }.joined() }
         guard key.count == hybridKeySize else { return publicText(key) }
         return pqPublicPrefix + ":" + Xiz.sha256(key).prefix(16).map { String(format: "%02x", $0) }.joined()
     }
@@ -236,12 +307,16 @@ public struct XizSigningKey: Sendable {
     /// `xizsig1…` for an Ed25519 key, `xizsigpq1…` for a hybrid one.
     public static func publicText(_ key: [UInt8]) -> String {
         if key.count == XizEnclaveSigningKey.recordKeySize { return XizEnclaveSigningKey.publicPrefix + Base64URL.encode(key) }
+        if XizComposite.isKey(key) { return compositePublicPrefix + Base64URL.encode(key) }
         return (key.count == hybridKeySize ? pqPublicPrefix : publicPrefix) + Base64URL.encode(key)
     }
 
     /// The Ed25519 signature, or the hybrid one (Ed25519 ‖ ML-DSA-65 with its context).
     func recordSignature(_ message: [UInt8]) throws -> [UInt8] {
         let ed = Array(try privateKey.signature(for: message))
+        if let h = highLevelKey {
+            return XizComposite.encodeSignature([ed, Array(try h.signature(for: message, context: XizComposite.context(XizComposite.mldsa87)))])
+        }
         guard let pq = postQuantumKey else { return ed }
         return ed + Array(try pq.signature(for: message, context: Self.mldsaContext))
     }
@@ -263,7 +338,7 @@ public struct XizSigningKey: Sendable {
     }
 
     public var fileText: String {
-        let kind = isPostQuantum ? "hybrid Ed25519 + ML-DSA-65" : "Ed25519"
+        let kind = isHighLevel ? "composite Ed25519 + ML-DSA-87, XIZ 1.15" : isPostQuantum ? "hybrid Ed25519 + ML-DSA-65" : "Ed25519"
         return "# XIZ signing key (\(kind)), created \(ISO8601DateFormatter().string(from: Date()))\n# public key: \(publicText)\n\(secretText)\n"
     }
 }
@@ -347,11 +422,14 @@ public struct XizSegmentSignature: Sendable {
     /// ML-DSA-65 (XIZ 1.12); any other value: an algorithm this reader does not know (not verified).
     public var algorithm: UInt8 = 1
     /// Post-quantum: hybrid Ed25519 + ML-DSA-65 (§22).
-    public var isPostQuantum: Bool { algorithm == 4 || algorithm == 5 }
+    public var isPostQuantum: Bool { algorithm == 4 || algorithm == 5 || (algorithm == 6 && components.contains { $0 >= 16 }) }
+    /// A composite signature (algorithm 6, XIZ 1.15): its components, and those this reader does not know.
+    public var components: [UInt8] = []
+    public var unknownComponents: [UInt8] = []
     /// Signed by a key in a Mac's Secure Enclave (algorithm 5, XIZ 1.13).
     public var isSecureEnclave: Bool { algorithm == 5 }
     /// Signed with an algorithm this reader cannot check (a newer writer).
-    public var isUnknownAlgorithm: Bool { signed && !(1...5).contains(algorithm) }
+    public var isUnknownAlgorithm: Bool { signed && (!(1...6).contains(algorithm) || !unknownComponents.isEmpty) }
     /// The signer certificate (algorithms 2 and 3) and its chain, DER.
     public var chain: [[UInt8]] = []
     public var certificate: XizCertificateInfo?
@@ -463,6 +541,8 @@ enum XizAccessKeys {
     enum StanzaType: UInt8 {
         case passwordRecipient = 2, keyRecipient = 3, threshold = 4, share = 5, pqKeyRecipient = 6, pqShare = 7
         case passwordFactor = 8, commitment = 9
+        /// XIZ 1.15 (§26.1): a KEM recipient and a KEM custodian's share.
+        case kemRecipient = 10, kemShare = 11
     }
 
     static func factorID(_ factor: [UInt8]) -> [UInt8] { Array(Array(SHA256.hash(data: factor)).prefix(8)) }
@@ -525,6 +605,13 @@ enum XizAccessKeys {
             w.u32(kdf.memoryKiB); w.u32(kdf.iterations); w.u32(kdf.parallelism); w.append(salt); w.append(factorID(factor))
             let argon = try XizKeys.argon2id(p.precomposedStringWithCanonicalMapping, salt: salt, kdf)
             return (w.bytes, factorKEK(argon, factor: factor, archiveID: archiveID))
+        case let .publicKey(pub) where XizKEM.isKEMPublicKey(pub):
+            // kem u8, ct_length u16, ciphertext, key id (§26.1)
+            let r = try XizKEM.encapsulate(pub)
+            let id = keyID(pub)
+            var w = ByteWriter(capacity: 3 + r.ciphertext.count + 8)
+            w.u8(pub[0]); w.u16(UInt16(r.ciphertext.count)); w.append(r.ciphertext); w.append(id)
+            return (w.bytes, XizKEM.kek(r.shared, keyID: id, kem: pub[0]))
         case let .publicKey(pub) where pub.count == XizIdentity.xwingPublicKeySize:
             let r = try XWingMLKEM768X25519.PublicKey(rawRepresentation: pub).encapsulate()
             let id = keyID(pub)
@@ -554,7 +641,16 @@ enum XizAccessKeys {
     }
 
     static func isPostQuantum(_ c: XizAccess.Credential) -> Bool {
-        if case let .publicKey(pub) = c { pub.count == XizIdentity.xwingPublicKeySize } else { false }
+        if case let .publicKey(pub) = c { pub.count == XizIdentity.xwingPublicKeySize || XizKEM.isKEMPublicKey(pub) } else { false }
+    }
+
+    static func isKEM(_ c: XizAccess.Credential) -> Bool {
+        if case let .publicKey(pub) = c { XizKEM.isKEMPublicKey(pub) } else { false }
+    }
+
+    /// Whether a policy has KEM recipients or custodians (the archive is then XIZ 1.15).
+    static func hasKEM(_ a: XizAccess) -> Bool {
+        a.recipients.contains { isKEM($0.credential) } || a.thresholds.contains { $0.custodians.contains { isKEM($0.credential) } }
     }
 
     /// Whether a policy has X-Wing recipients or custodians (the archive is then XIZ 1.7).
@@ -583,7 +679,7 @@ enum XizAccessKeys {
             let type: StanzaType = switch r.credential {
             case .password: .passwordRecipient
             case .passwordWithFactor: .passwordFactor
-            case .publicKey: isPostQuantum(r.credential) ? .pqKeyRecipient : .keyRecipient
+            case .publicKey: isKEM(r.credential) ? .kemRecipient : isPostQuantum(r.credential) ? .pqKeyRecipient : .keyRecipient
             }
             out.append(Pending(type: type, header: header + label(r.label), kek: kek, plaintext: bundle(try keys(r.groups))))
         }
@@ -601,6 +697,10 @@ enum XizAccessKeys {
                     throw XipperError.invalidArgument("custodian \"\(c.label)\": a password with a factor opens a recipient, not a share")
                 }
                 let (header, kek) = try credentialKEK(c.credential, kdf: kdf)
+                if isKEM(c.credential) {  // type 11 (§26.1)
+                    out.append(Pending(type: .kemShare, header: [UInt8(tid), UInt8(i + 1)] + header + label(c.label), kek: kek, plaintext: share))
+                    continue
+                }
                 if isPostQuantum(c.credential) {  // a type of its own: older readers skip it (§17)
                     out.append(Pending(type: .pqShare, header: [UInt8(tid), UInt8(i + 1)] + header + label(c.label), kek: kek, plaintext: share))
                     continue
@@ -641,6 +741,8 @@ enum XizAccessKeys {
         var thresholds: [(label: String, k: Int, opened: Int)] = []
         /// Labels of password-with-factor stanzas whose factor was not given (§24.3).
         var missingFactors: [String] = []
+        /// KEM stanzas of a `kem` this version does not know (§26.1): "needs a newer Xipper".
+        var unknownKEMs: Set<UInt8> = []
     }
 
     /// Opens every stanza the credentials fit and unions the group keys.
@@ -680,6 +782,23 @@ enum XizAccessKeys {
                     keks.append(k)
                 }
                 return (44, keks)
+            }
+            if kind == 4 {  // KEM (types 10 and 11): kem, ct_length, ciphertext, key id (§26.1)
+                guard body.count >= p + 3 else { throw XipperError.corrupt("XIZ stanza") }
+                let kem = body[p], n = Int(body[p + 1]) | Int(body[p + 2]) << 8
+                guard body.count >= p + 3 + n + 8 else { throw XipperError.corrupt("XIZ stanza") }
+                let ct = Array(body[(p + 3)..<(p + 3 + n)]), id = Array(body[(p + 3 + n)..<(p + 3 + n + 8)])
+                var keks: [SymmetricKey] = []
+                // A known kem with the wrong length: the stanza is refused, not the archive.
+                if XizKEM.ciphertextSize(kem) == n {
+                    for idn in identities where keyID(idn.publicKey) == id {
+                        guard case let .kem2(k) = idn.key, kem == XizKEM.mlkem1024X25519, let shared = try? k.decapsulate(ct) else { continue }
+                        keks.append(XizKEM.kek(shared, keyID: id, kem: kem))
+                    }
+                } else if XizKEM.ciphertextSize(kem) == nil {
+                    result.unknownKEMs.insert(kem)
+                }
+                return (3 + n + 8, keks)
             }
             if kind == 3 {  // X-Wing (types 6 and 7): ciphertext ‖ key id
                 let n = XizIdentity.xwingCiphertextSize
@@ -743,8 +862,8 @@ enum XizAccessKeys {
                 if let plain = openBox(type, body, headerEnd: end, keks: keks) {
                     result.groupKeys.merge(try unbundle(plain)) { a, _ in a }
                 }
-            case .passwordRecipient, .keyRecipient, .pqKeyRecipient:
-                let (n, keks) = try credentialKEKs(t == .passwordRecipient ? 1 : t == .keyRecipient ? 2 : 3, body, at: 0)
+            case .passwordRecipient, .keyRecipient, .pqKeyRecipient, .kemRecipient:
+                let (n, keks) = try credentialKEKs(t == .passwordRecipient ? 1 : t == .keyRecipient ? 2 : t == .kemRecipient ? 4 : 3, body, at: 0)
                 let end = try labelEnd(body, at: n)
                 if let plain = openBox(type, body, headerEnd: end, keks: keks) {
                     result.groupKeys.merge(try unbundle(plain)) { a, _ in a }
@@ -753,12 +872,13 @@ enum XizAccessKeys {
                 guard body.count >= 3 else { throw XipperError.corrupt("XIZ threshold stanza") }
                 let end = try labelEnd(body, at: 3)
                 thresholdStanzas.append((body[0], Int(body[1]), String(decoding: body[4..<end], as: UTF8.self), body, end))
-            case .share, .pqShare:
+            case .share, .pqShare, .kemShare:
                 guard body.count >= 3 else { throw XipperError.corrupt("XIZ share stanza") }
-                // Type 5: threshold id, x, kind (1 or 2), credential; type 7: threshold id, x, X-Wing.
+                // Type 5: threshold id, x, kind (1 or 2), credential; type 7: threshold id, x, X-Wing;
+                // type 11: threshold id, x, KEM.
                 let at = t == .share ? 3 : 2
-                guard t == .pqShare || body[2] == 1 || body[2] == 2 else { throw XipperError.corrupt("XIZ stanza") }
-                let (n, keks) = try credentialKEKs(t == .share ? body[2] : 3, body, at: at)
+                guard t != .share || body[2] == 1 || body[2] == 2 else { throw XipperError.corrupt("XIZ stanza") }
+                let (n, keks) = try credentialKEKs(t == .share ? body[2] : t == .kemShare ? 4 : 3, body, at: at)
                 let end = try labelEnd(body, at: at + n)
                 if let y = openBox(type, body, headerEnd: end, keks: keks), y.count == 32, body[1] != 0,
                    !(shares[body[0]] ?? []).contains(where: { $0.x == body[1] }) {
@@ -967,6 +1087,7 @@ enum XizSignature {
                 case 1: pk = Array(try r.bytes(32))
                 case 4: pk = Array(try r.bytes(XizSigningKey.hybridKeySize))
                 case 5: pk = Array(try r.bytes(XizEnclaveSigningKey.recordKeySize))
+                case 6: pk = XizComposite.encodeKey(try XizComposite.readKey(&r))
                 case 2, 3:
                     let n = Int(try r.u16())
                     guard n >= 1, n <= 16 else { throw XipperError.corrupt("XIZ signature chain") }
@@ -980,8 +1101,9 @@ enum XizSignature {
                 let label = String(decoding: try r.bytes(Int(try r.u8())), as: UTF8.self)
                 let time = Int64(bitPattern: try r.u64())
                 let prev = Array(try r.bytes(32))
-                let sig = Array(try r.bytes(alg == 1 ? 64 : alg == 4 ? XizSigningKey.hybridSignatureSize
-                                             : alg == 5 ? XizEnclaveSigningKey.signatureSize : Int(try r.u16())))
+                let sig = alg == 6 ? try XizComposite.readSignature(&r, count: Int(pk[0]))
+                    : Array(try r.bytes(alg == 1 ? 64 : alg == 4 ? XizSigningKey.hybridSignatureSize
+                                        : alg == 5 ? XizEnclaveSigningKey.signatureSize : Int(try r.u16())))
                 let token = Array(try r.bytes(Int(try r.u32())))
                 guard r.remaining == 0 else { throw XipperError.corrupt("XIZ signature trailing data") }
                 return Record(algorithm: alg, publicKey: pk, chain: chain, label: label, time: time, previous: prev, signature: sig, token: token)
@@ -991,6 +1113,7 @@ enum XizSignature {
         func verify(_ message: [UInt8]) -> Bool {
             if algorithm == 1 || algorithm == 4 { return XizSigningKey.verify(recordKey: publicKey, signature: signature, message: message) }
             if algorithm == 5 { return XizEnclaveSigningKey.verify(recordKey: publicKey, signature: signature, message: message) }
+            if algorithm == 6 { return XizComposite.verify(key: publicKey, signature: signature, message: message).valid }
             return XizCertificateSigner.verify(algorithm: algorithm, chain: chain, message: message, signature: signature)
         }
     }
@@ -1056,6 +1179,11 @@ enum XizSignature {
                                         time: Date(timeIntervalSince1970: Double(r.time)), valid: valid, chained: r.previous == previous,
                                         timestamp: ts)
             s.algorithm = r.algorithm
+            if r.algorithm == 6 {
+                let v = XizComposite.verify(key: r.publicKey, signature: r.signature, message: m)
+                s.components = (try? XizComposite.parseKey(r.publicKey).map(\.id)) ?? []
+                s.unknownComponents = v.unknown
+            }
             if r.algorithm == 2 || r.algorithm == 3 {
                 s.chain = r.chain
                 // Trust and validity at the time-stamp's time when there is one, else at the signer's clock.
@@ -1070,7 +1198,7 @@ enum XizSignature {
     /// Signs a segment's directory; time-stamps when the signer names an authority.
     static func sign(_ signer: XizSigner, archiveID: [UInt8], segment: UInt32, directory: XizDirectory, previousFooter: UInt64,
                      previous: [UInt8]) throws -> Record {
-        var r = Record(algorithm: signer.key.isPostQuantum ? 4 : 1, publicKey: signer.key.recordKey, label: signer.label, time: Int64(Date().timeIntervalSince1970),
+        var r = Record(algorithm: signer.key.recordAlgorithm, publicKey: signer.key.recordKey, label: signer.label, time: Int64(Date().timeIntervalSince1970),
                        previous: previous, signature: [], token: [])
         if let c = signer.certificate { r.algorithm = c.algorithm; r.chain = c.chain; r.publicKey = [] }
         else if let e = signer.enclave { r.algorithm = 5; r.publicKey = e.recordKey }

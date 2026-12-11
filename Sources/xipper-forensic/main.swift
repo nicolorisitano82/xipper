@@ -66,7 +66,8 @@ usage:
   xipper-forensic trusted-list [--country IT]       qualified time-stamp services (QTST) in an EU trusted list
   xipper-forensic identities                         certificates with a private key (Keychain, smart cards)
 
-  KEY: a signing key file (xipper keygen --signing) or keychain:NAME; --signer NAME labels it
+  KEY: a signing key file (xipper keygen --signing --pq: hybrid, post-quantum; an Ed25519 key or a
+       certificate alone gets a warning) or keychain:NAME; --signer NAME labels it
   (default: the user's full name); --timestamp URL asks an RFC 3161 authority, with
   --timestamp-user U --timestamp-password-env VAR when it wants an account (https only).
   --trusted-list CC (report, acquire/custody --in): say in the reports whether each time-stamp comes
@@ -121,6 +122,11 @@ var args = Array(CommandLine.arguments.dropFirst())
     guard let c = value("--trusted-list") else { return nil }
     do { return try TrustedList.load(country: c.uppercased()) } catch { fail(describe(error)) }
 }
+/// Forensic copies keep their value for years: a classical signature can be forged once a quantum
+/// computer exists (STUDIO_XIZ_POSTQUANTUM §3.2). Not an error: smart cards sign with ECDSA or RSA.
+func classicalWarning(_ why: String) {
+    FileHandle.standardError.write(Data("xipper-forensic: warning: classical signature, \(why): a quantum computer could forge it; use a hybrid key (xipper keygen --signing --pq)\n".utf8))
+}
 @MainActor func signer() -> XizSigner {
     // A certificate identity (Keychain, smart card): segments, log and reports are signed with its key.
     var certificate: XizCertificateSigner?
@@ -145,6 +151,7 @@ var args = Array(CommandLine.arguments.dropFirst())
     let label = value("--signer") ?? certificate.map { $0.subject } ?? NSFullUserName()
     guard let spec = value("--sign") else {
         guard let certificate else { fail("--sign KEY or --certificate NAME is required: every segment of a forensic archive is signed", code: 2) }
+        classicalWarning("a certificate (\(certificate.algorithm == 2 ? "ECDSA P-256" : "RSA")) signs alone")
         var s = XizSigner(key: XizSigningKey(), label: label, timestampURL: url, certificate: certificate)
         s.timestampCredentials = credentials
         return s
@@ -159,6 +166,8 @@ var args = Array(CommandLine.arguments.dropFirst())
     }
     let key: XizSigningKey
     do { key = try XizSigningKey(secretText: text) } catch { fail("\(spec): \(error)") }
+    if let certificate { classicalWarning("a certificate (\(certificate.algorithm == 2 ? "ECDSA P-256" : "RSA")) signs alone") }
+    else if !key.isPostQuantum { classicalWarning("\(spec) is an Ed25519 key") }
     var s = XizSigner(key: key, label: label, timestampURL: url, certificate: certificate)
     s.timestampCredentials = credentials
     return s

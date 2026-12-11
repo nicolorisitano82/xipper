@@ -604,8 +604,10 @@ public enum Xipper {
     }
 
     /// What an XIZ archive is, from its public parts only: who can open it (labels and kinds of
-    /// its recipients and custodians), whether it is erasable, provable, signed. No password needed.
-    public static func xizInfo(_ archive: URL) throws -> XizArchiveInfo {
+    /// its recipients and custodians), whether it is erasable, provable, signed, and how it holds
+    /// against a quantum computer. No password needed. `knownSigningKeys`: public key texts of
+    /// trusted signing keys (`xizsigpq1…`), to spot their Ed25519 half signing alone.
+    public static func xizInfo(_ archive: URL, knownSigningKeys: [String] = []) throws -> XizArchiveInfo {
         let path = archive.standardizedFileURL.path
         let r = try FileReader(path: path)
         let sbBytes = try r.read(at: 0, count: Xiz.superblockSize)
@@ -613,18 +615,25 @@ public enum Xipper {
         let keysBlock = sb.keysLength > 0 ? try r.read(at: Int64(Xiz.superblockSize), count: Int(sb.keysLength)) : []
         let kdfs = XizRekey.passwordKDFs(keysBlock)
         guard sb.required.contains(.directory) else {
-            return XizArchiveInfo(hasDirectory: false, encrypted: sb.required.contains(.encrypted),
-                                  recipients: sb.required.contains(.encrypted) ? [XizRecipientInfo(label: "", kind: .password)] : [],
-                                  erasable: false, provable: false, signed: false, passwordKDFs: kdfs)
+            var info = XizArchiveInfo(hasDirectory: false, encrypted: sb.required.contains(.encrypted),
+                                      recipients: sb.required.contains(.encrypted) ? [XizRecipientInfo(label: "", kind: .password)] : [],
+                                      erasable: false, provable: false, signed: false, passwordKDFs: kdfs)
+            info.postQuantum.encryption = info.encrypted ? .complete : .none
+            return info
         }
         let recipients = keysBlock.isEmpty ? [] : try XizAccessKeys.describe(keysBlock)
         let (start, footer) = try XizArchive.lastFooter(r, dataStart: Int64(Xiz.superblockSize) + Int64(sb.keysLength))
         _ = start
         let dir = try XizDirectory.decode(try r.read(at: footer.catalogOffset, count: Int(footer.catalogCSize)))
         let history = (try? XizSignature.history(path)) ?? []
-        return XizArchiveInfo(hasDirectory: true, encrypted: sb.required.contains(.encrypted), recipients: recipients,
-                              erasable: dir.flags & XizDirectory.erasableFlag != 0, provable: dir.version >= 2 && dir.leafCount > 0,
-                              signed: history.contains(where: \.signed), passwordKDFs: kdfs)
+        var info = XizArchiveInfo(hasDirectory: true, encrypted: sb.required.contains(.encrypted), recipients: recipients,
+                                  erasable: dir.flags & XizDirectory.erasableFlag != 0, provable: dir.version >= 2 && dir.leafCount > 0,
+                                  signed: history.contains(where: \.signed), passwordKDFs: kdfs)
+        let (status, exposed) = XizPQReport.encryption(recipients, encrypted: info.encrypted)
+        let sigs = XizPQReport.signatures(history, knownHybridKeys: XizPQReport.hybridKeys(fromTexts: knownSigningKeys))
+        info.postQuantum = XizPQReport(encryption: status, exposed: exposed, postQuantumSignatures: sigs.pq,
+                                       classicalSignatures: sigs.classical, downgradedSignatures: sigs.downgraded)
+        return info
     }
 
     /// XIZ (3.5): rewraps, in place, every password stanza `password` opens (with the key files

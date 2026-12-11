@@ -1,6 +1,6 @@
 # libxiz
 
-Implementazione indipendente in C99 del formato **XIZ** di Xipper (lettura fino alla 1.14; scrittura 1.0, 1.14 per gli archivi cifrati, 1.3 con gruppi e destinatari), scritta a partire dalla
+Implementazione indipendente in C99 del formato **XIZ** di Xipper (lettura fino alla 1.15; scrittura 1.0, 1.14 per gli archivi cifrati, 1.15 con destinatari KEM, 1.3 con gruppi e destinatari), scritta a partire dalla
 specifica pubblica [`docs/XIZ_SPEC.md`](../docs/XIZ_SPEC.md) e non dal codice Swift. Serve a
 leggere, verificare ed estrarre archivi XIZ su macOS, Linux e Windows, e come seconda
 implementazione per la riproducibilità forense (`docs/FORENSE_3.1.md`). Licenza MIT, come Xipper.
@@ -39,6 +39,7 @@ Dove spec e riferimento Swift non coincidono, o la spec è ambigua, è annotato 
 | 1.12: firme ibride Ed25519 + ML-DSA-65 (§22) | verifica completa |
 | 1.13: firme Secure Enclave, P-256 + ML-DSA-65 (§23) | verifica completa (algoritmo 5) |
 | 1.14: commitment delle chiavi (stanza 9), password con secondo fattore (stanza 8) (§24) | lettura completa: ogni chiave aperta è confrontata col commitment, un archivio ≥ 1.14 senza commitment è rifiutato; `--factor` con `XIZ-FACTOR-1-…`. Password NFC: vedi Limiti noti |
+| 1.15: destinatari e custodi KEM (stanze 10 e 11, kem 2 = ML-KEM-1024 + X25519), firme composite (algoritmo 6) (§26) | lettura e scrittura KEM: `--identity` con `XIZ-SECRET-KEY-KEM-1-…`, `XIZ_RECIPIENT_KEM`, `xiz_generate_identity(2, …)`; kem sconosciuto saltato e indicato, `ct_length` sbagliato rifiuta la stanza. Firme composite: verifica di Ed25519, ECDSA/RSA + X.509, P-256, ML-DSA-65, ML-DSA-87; componenti sconosciuti riportati (`unknown_components`) |
 | 1.10: profilo forense (§20): directory v3, blocchi forensi, segmenti di custodia, immagini | lettura e verifica (`xiz forensic`): hash firmati di ogni frame, Merkle, custodia, immagine contro lo SHA-256 della sorgente, acquisizioni logiche contro l'inventario firmato; MD5 e SHA-1 non verificati |
 
 ## Build
@@ -108,7 +109,7 @@ dell'altro. `append` toglie il record (§15.4): va riaggiunto dopo.
 
 Credenziali: `--password-env VAR`, `--password-stdin` (una password per riga: più custodi di una
 soglia), `--identity FILE` (chiave segreta X25519 `XIZ-SECRET-KEY-1-…` o post-quantum X-Wing
-`XIZ-SECRET-KEY-PQ-1-…`, oppure un'identità di age `AGE-SECRET-KEY-1…` / `AGE-SECRET-KEY-PQ-1…`,
+`XIZ-SECRET-KEY-PQ-1-…`, o KEM di livello alto `XIZ-SECRET-KEY-KEM-1-…` (XIZ 1.15), oppure un'identità di age `AGE-SECRET-KEY-1…` / `AGE-SECRET-KEY-PQ-1…`,
 ripetibile), `--factor FILE` (file del secondo fattore di una password, `XIZ-FACTOR-1-…` come lo
 scrive `xipper factor`, ripetibile; XIZ 1.14). Codici di
 uscita: 0 ok, 1 errore o archivio danneggiato, 2 uso, 3 password o fattore mancante o sbagliato,
@@ -162,6 +163,12 @@ Funzioni principali:
   `xiz_signature_count`/`xiz_get_signature`, `xiz_check_tree`, `xiz_check_inclusion`,
   `xiz_verify_proof`; `XIZ_OPEN_NO_KEYS` apre un archivio 1.3 cifrato senza credenziali, per
   leggerne struttura e firme;
+- post-quantum (spec §25, informativa): `xiz_stanza.quantum_safe` (0 per le chiavi X25519, tipo 3
+  e custodi tipo 5 di tipo 2, e per i gruppi k-di-n con almeno k custodi X25519) e
+  `xiz_pq_status`: cifratura completa / parziale / classica con il numero di accessi esposti, firme
+  post-quantum e classiche, firme Ed25519 fatte con la metà classica di una chiave ibrida
+  dell'archivio o la componente Ed25519 di una chiave composita (`downgraded_signatures`). `xiz info`
+  lo stampa; le stanze KEM (10, 11) hanno `xiz_stanza.kem`, le firme composite `components`;
 - scrittura: `xiz_writer_create`, `xiz_writer_append`, `xiz_writer_add_data` / `_add_file` /
   `_add_directory` / `_add_symlink` / `_add_tree`, `xiz_writer_remove`, `xiz_writer_finish`,
   `xiz_writer_abort`.
@@ -211,6 +218,7 @@ Né CryptoKit né CommonCrypto: tutto è portabile e compilato dai sorgenti.
 | ECDSA P-256, RSA PKCS#1 v1.5 (verifica), certificato X.509 (chiave pubblica) | BearSSL 0.6, `ec_p256_m31`, `ecdsa_i31_vrfy_*`, `rsa_i31_pkcs1_vrfy`, `rsa_i31_pub`, `x509_decoder` e gli `i31_*` che servono | MIT |
 | X25519, Ed25519 (SHA-512) | [Monocypher](https://monocypher.org) 4.0.2, `monocypher.c` e `optional/monocypher-ed25519.c` | BSD-2-Clause o CC0 |
 | ML-KEM-768 (incapsulamento e decapsulazione, destinatari X-Wing §17), SHA3-256, SHAKE-256 | [mlkem-native](https://github.com/pq-code-package/mlkem-native) 2.0.0 (PQ Code Package), `mlkem/` in C portabile, senza `native/` né assembly | Apache-2.0, ISC o MIT |
+| ML-KEM-1024 (destinatari kem 2, §26.1) e ML-DSA-87 (verifica, firme composite §26.2) | le stesse mlkem-native e mldsa-native, ricompilate con l'altro insieme di parametri e un prefisso proprio (`src/mlkem1024.c`, `src/mldsa87.c`) | come sopra |
 | ML-DSA-65 (verifica, firme ibride §22) | [mldsa-native](https://github.com/pq-code-package/mldsa-native) 2.0.0 (PQ Code Package), `mldsa/` in C portabile, senza `native/` né generazione di chiavi | Apache-2.0, ISC o MIT |
 | Argon2id | PHC reference (`../Vendor/argon2`, già usata da Xipper) | CC0 o Apache-2.0 |
 | CRC-32C | proprio (tabelle slice-by-8; istruzioni CRC su ARMv8) | MIT |
@@ -255,7 +263,8 @@ usa il linker C++ (CMake lo fa da solo).
   path traversal, link simbolici verso l'esterno, catene di link, link preesistenti nella
   destinazione, bit setuid; slot di chiave alterato o azzerato; commitment delle chiavi (1.14)
   alterato, spostato su un altro gruppo, con conteggio sbagliato o tolto (CRC ricalcolato),
-  fattore mancante, diverso o con id alterato.
+  fattore mancante, diverso o con id alterato; stato post-quantum (`xiz_pq_status`) di archivi con
+  destinatari e custodi misti.
 - `fuzz/fuzz_open.c` (tutto il percorso di lettura su un archivio in memoria) e
   `fuzz/fuzz_catalog.c` (parser e decodificatori singoli, prove JSON), con `fuzz/xiz.dict`.
   Prima campagna (02/11/2026, macOS, 4 worker, ASan+UBSan): 4 minuti di `fuzz_open` a partire
@@ -272,9 +281,9 @@ libxiz/build-fuzz/fuzz_open -dict=libxiz/fuzz/xiz.dict -max_len=150000 CORPUS_DI
 
 Le fixture (`tests/fixtures`, ~550 KB, contenuto sintetico) si rigenerano con
 `tests/make_fixtures.sh` (serve la CLI Swift: `swift build -c release --product xipper`). Le chiavi
-`identity.key`, `identity-pq.key`, `custodian-pq.key`, `signing.key` e `factor.xizfactor` lì dentro sono chiavi di prova, generate per le fixture.
+`identity.key`, `identity-pq.key`, `custodian-pq.key`, `identity-kem2.key`, `custodian-kem2.key`, `signing.key`, `signing-composite.key` e `factor.xizfactor` lì dentro sono chiavi di prova, generate per le fixture.
 Le sole fixture 1.14 (`password-114.xiz`, `factor.xiz`, `factor.xizfactor`) corrispondono alla
-funzione `make_114_fixtures` dello script.
+funzione `make_114_fixtures` dello script, le 1.15 (`kem2.xiz` e le sue chiavi) a `make_115_fixtures`.
 
 ## Limiti noti
 

@@ -235,6 +235,26 @@ make_114_fixtures() {
 }
 make_114_fixtures
 
+# ---------------------------------------------------------------- 1.15 KEM stanzas, composite signatures (§26)
+# kem 2 (ML-KEM-1024 + X25519): a recipient and a 2-of-2 threshold (a kem 2 custodian and a password),
+# signed with a composite key (Ed25519 + ML-DSA-87). make_115_fixtures does only this section.
+make_115_fixtures() {
+    "$X" keygen --pq --level 5 -o "$out/identity-kem2.key" > /dev/null
+    "$X" keygen --pq --level 5 -o "$out/custodian-kem2.key" > /dev/null
+    "$X" keygen --signing --pq --level 5 -o "$out/signing-composite.key" > /dev/null
+    k1=$(grep -o 'xizkem1[A-Za-z0-9_-]*' "$out/identity-kem2.key" | head -1)
+    k2=$(grep -o 'xizkem1[A-Za-z0-9_-]*' "$out/custodian-kem2.key" | head -1)
+    cat > "$work/access-kem2.json" <<EOF2
+{ "recipients": [ { "label": "Chiave alta", "public_key": "$k1" } ],
+  "thresholds": [ { "label": "Comitato", "k": 2,
+                    "custodians": [ { "label": "C1 KEM", "public_key": "$k2" },
+                                    { "label": "C2", "password_env": "XIZ_PW_C2" } ] } ] }
+EOF2
+    "$X" create -q -f xiz --access "$work/access-kem2.json" --sign "$out/signing-composite.key" --signer "Composite" \
+        "$out/kem2.xiz" "$t/referti"
+}
+make_115_fixtures
+
 # ---------------------------------------------------------------- 1.10 forensic profile (§20)
 sh "$here/make_forensic_fixtures.sh" "$X" "$(dirname "$X")/xipper-forensic" "$M"
 

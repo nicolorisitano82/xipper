@@ -171,7 +171,7 @@ let knownFlags: Set<String> = command == "bgzip"
                          "--allow-external-symlinks", "--no-quarantine", "--long", "--sha256", "--plain-names", "--no-dictionary", "--lzma2", "--lzraven", "--lzmesh", "--jpeg", "--documents", "--tables", "--models", "--apple-double", "--recompress-all", "--no-bgzf", "--bgzf-index", "--zipcrypto", "--flatten", "--contents", "--bsd", "-r", "--recursive", "--keep-nested",
                          "--read-only", "--discard", "--compact", "--numbered", "--signing", "--pq",
                          "--dry-run", "--json", "--encrypt", "--trash-original", "--accept-losses", "--repair", "--little-space", "--abandon",
-                         "--online", "--no-trusted-list", "--parallel", "--nested", "--secure-enclave", "--weak-password-ok", "--strength", "--new-password"])
+                         "--online", "--require-pq", "--no-trusted-list", "--parallel", "--nested", "--secure-enclave", "--weak-password-ok", "--strength", "--new-password"])
 let valueOptions: Set<String> = command == "bgzip"
     ? ["-I", "--index-name", "-@", "-l", "--compress-level", "-j", "--threads"]
     : ["-f", "--format", "-l", "--level", "-m", "--method", "-d", "--dest", "-j", "--threads", "--overwrite", "-a", "--algorithm", "-c", "--check",
@@ -341,6 +341,7 @@ if command == "passphrase" { runPassphrase() }
 if command == "factor" { runFactor() }
 if command == "sig" { runSignature() }
 if command == "history" { runHistory() }
+if command == "info" { runInfo() }
 if command == "erase" { runErase() }
 if command == "prove" { runProve() }
 if command == "verify-proof" { runVerifyProof() }
@@ -484,7 +485,15 @@ case "create", "c":
     if let p = value("--access") {
         guard o.format == .xiz else { fail("--access needs the xiz format", code: 2) }
         o.xizAccess = loadAccessPolicy(p)
+        // Weakest link (STUDIO_XIZ_POSTQUANTUM §3.1): one X25519 path exposes what it opens.
+        let classical = o.xizAccess?.classicalPaths ?? []
+        if !classical.isEmpty {
+            let names = classical.map { $0.isEmpty ? "(no label)" : $0 }.joined(separator: ", ")
+            if flag("--require-pq") { fail("--require-pq: not post-quantum (X25519): \(names); use X-Wing keys (keygen --pq)", code: 2) }
+            FileHandle.standardError.write(Data("xipper: warning: not post-quantum: \(names) (X25519 keys, which a quantum computer can break, open what they reach); use X-Wing keys (keygen --pq), or --require-pq to refuse them\n".utf8))
+        }
     }
+    if flag("--require-pq") && o.format != .xiz { fail("--require-pq is for xiz archives", code: 2) }
     o.xizSigner = xizSigner()
     if o.xizSigner != nil && o.format != .xiz && o.format != .appleArchive { fail("--sign needs the xiz or aar format", code: 2) }
     if o.xizSigner?.timestampURL != nil && o.format == .appleArchive { fail("--timestamp is for xiz only (AEA has no place for it)", code: 2) }

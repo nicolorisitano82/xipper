@@ -220,6 +220,9 @@ final class XizArchive: @unchecked Sendable {
                 if let t = opened.thresholds.first(where: { $0.opened > 0 && $0.opened < $0.k }) {
                     throw XipperError.invalidArgument("\(name): \(t.label) needs \(t.k) custodians, \(t.opened) unlocked")
                 }
+                if let kem = opened.unknownKEMs.min() {
+                    throw XipperError.invalidArgument("\(name): no credential opened it, and it has recipients with a KEM of kind \(kem) (XIZ 1.15, §26.1) that this version does not know: update Xipper")
+                }
                 throw XipperError.wrongPassword(entry: name)
             }
             for (g, k) in opened.groupKeys { groupKeys[g] = XizKeys(fileKey: k, archiveID: sb.archiveID) }

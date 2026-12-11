@@ -70,14 +70,16 @@ public enum XizKeychain {
     /// A new identity (X-Wing when `postQuantum`) or signing key (hybrid Ed25519 + ML-DSA-65 when
     /// `postQuantum`), stored under `name`; returns its public key.
     @discardableResult
-    public static func generate(_ kind: Kind, name: String, postQuantum: Bool = false) throws -> String {
+    /// `highLevel` (XIZ 1.15, category 5): ML-KEM-1024 + X25519 identities, Ed25519 + ML-DSA-87
+    /// composite signing keys; implies post-quantum.
+    public static func generate(_ kind: Kind, name: String, postQuantum: Bool = false, highLevel: Bool = false) throws -> String {
         switch kind {
         case .identity:
-            let k = XizIdentity(postQuantum: postQuantum)
+            let k = highLevel ? XizIdentity.highLevel() : XizIdentity(postQuantum: postQuantum)
             try save(kind, name: name, secretText: k.secretText, publicText: k.publicText)
             return k.publicText
         case .signing:
-            let k = XizSigningKey(postQuantum: postQuantum)
+            let k = highLevel ? XizSigningKey.highLevel() : XizSigningKey(postQuantum: postQuantum)
             try save(kind, name: name, secretText: k.secretText, publicText: k.publicText)
             return k.publicText
         }
@@ -125,6 +127,10 @@ public struct XizRecipientInfo: Sendable, Hashable {
 
     public var label: String
     public var kind: Kind
+    /// A quantum computer cannot open it: a password, a key file or an X-Wing key (false for X25519).
+    public var quantumSafe: Bool = true
+    /// A KEM stanza (XIZ 1.15, types 10 and 11): its `kem` (2 = ML-KEM-1024 + X25519).
+    public var kem: UInt8? = nil
 }
 
 /// What an XIZ archive is, from its public parts.
@@ -141,6 +147,8 @@ public struct XizArchiveInfo: Sendable {
     public var signed: Bool
     /// Argon2id parameters of every password stanza (3.5).
     public var passwordKDFs: [XizKDFParameters] = []
+    /// Post-quantum state of the encryption and the signatures.
+    public var postQuantum = XizPQReport(encryption: .none, exposed: [], postQuantumSignatures: [], classicalSignatures: [], downgradedSignatures: [])
 
     /// The cheapest weak password stanza, if any: an attacker guesses against that one.
     public var weakKDF: XizKDFParameters? { passwordKDFs.filter(\.isWeak).min { $0.cost < $1.cost } }
@@ -184,11 +192,21 @@ extension XizAccessKeys {
                     out.append(XizRecipientInfo(label: label(at: 52), kind: .passwordWithFactor(factorID: Array(body[44..<52]))))
                 case .keyRecipient?:
                     guard body.count >= 40 else { continue }
-                    out.append(XizRecipientInfo(label: label(at: 40), kind: .publicKey(keyID: Array(body[32..<40]))))
+                    out.append(XizRecipientInfo(label: label(at: 40), kind: .publicKey(keyID: Array(body[32..<40])), quantumSafe: false))
                 case .pqKeyRecipient?:
                     let n = XizIdentity.xwingCiphertextSize
                     guard body.count >= n + 8 else { continue }
                     out.append(XizRecipientInfo(label: label(at: n + 8), kind: .publicKey(keyID: Array(body[n..<(n + 8)]))))
+                case .kemRecipient?:
+                    guard body.count >= 3 else { continue }
+                    let n = Int(body[1]) | Int(body[2]) << 8
+                    guard body.count >= 3 + n + 8 else { continue }
+                    out.append(XizRecipientInfo(label: label(at: 3 + n + 8), kind: .publicKey(keyID: Array(body[(3 + n)..<(3 + n + 8)])), kem: body[0]))
+                case .kemShare?:
+                    guard body.count >= 5 else { continue }
+                    let n = Int(body[3]) | Int(body[4]) << 8
+                    guard body.count >= 5 + n + 8 else { continue }
+                    shares.append((body[0], XizRecipientInfo(label: label(at: 5 + n + 8), kind: .custodian(threshold: "", keyID: Array(body[(5 + n)..<(5 + n + 8)])), kem: body[2])))
                 case .threshold?:
                     guard body.count >= 4 else { continue }
                     let l = label(at: 3)
@@ -199,7 +217,8 @@ extension XizAccessKeys {
                     guard body.count >= 4 else { continue }
                     let kind = body[2]
                     let id: [UInt8]? = kind == 2 && body.count >= 43 ? Array(body[35..<43]) : nil
-                    shares.append((body[0], XizRecipientInfo(label: label(at: 3 + (kind == 1 ? 44 : 40)), kind: .custodian(threshold: "", keyID: id))))
+                    shares.append((body[0], XizRecipientInfo(label: label(at: 3 + (kind == 1 ? 44 : 40)), kind: .custodian(threshold: "", keyID: id),
+                                                             quantumSafe: kind != 2)))
                 case .pqShare?:
                     let n = XizIdentity.xwingCiphertextSize
                     guard body.count >= 2 + n + 8 else { continue }
@@ -214,7 +233,7 @@ extension XizAccessKeys {
             result.append(r)
             guard let tid = thresholdAt.first(where: { $0.value == i })?.key else { continue }
             for (t, var s) in shares where t == tid {
-                if case let .custodian(_, id) = s.kind { s.kind = .custodian(threshold: thresholds[tid] ?? "", keyID: id) }
+                if case let .custodian(_, id) = s.kind { s.kind = .custodian(threshold: thresholds[tid] ?? "", keyID: id) }  // keeps quantumSafe
                 result.append(s)
             }
         }

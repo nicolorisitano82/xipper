@@ -182,8 +182,10 @@ xipper erase archive.xiz path/in/archive...      # archives created with "erasab
 `keygen` options:
 - no flags: a classic identity (X25519);
 - `--pq`: a post-quantum identity (X-Wing);
+- `--pq --level 5`: a high-level post-quantum identity (ML-KEM-1024 + X25519, `xizkem1…`, XIZ 1.15, Xipper 3.7+);
 - `--signing`: a classic signing key (Ed25519);
 - `--signing --pq`: a hybrid signing key (Ed25519 + ML-DSA-65);
+- `--signing --pq --level 5`: a high-level composite signing key (Ed25519 + ML-DSA-87, `xizsigc1…`, XIZ 1.15);
 - `--signing --secure-enclave`: a key in this Mac's Secure Enclave (P-256 + ML-DSA-65), which works only on this Mac.
 
 ## Passwords and key files

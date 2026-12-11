@@ -1251,6 +1251,263 @@ static void test_commitment(const char *dir) {
     free(b);
 }
 
+/* Post-quantum status (STUDIO_XIZ_POSTQUANTUM phase 0): weakest link over recipients and k-of-n groups. */
+static int pq_archive(const char *root, const char *name, xiz_recipient *r, size_t nr, xiz_threshold *th, xiz_pq_report *rep,
+                      int *threshold_safe) {
+    char path[1100];
+    snprintf(path, sizeof path, "%s/%s", root, name);
+    xiz_writer_options o;
+    memset(&o, 0, sizeof o);
+    o.kdf_memory_kib = 19456;
+    o.kdf_iterations = 1;
+    o.kdf_parallelism = 1;
+    o.recipients = r;
+    o.recipient_count = nr;
+    o.thresholds = th;
+    o.threshold_count = th ? 1 : 0;
+    xiz_writer *w;
+    xiz_error e;
+    if (xiz_writer_create(&w, path, &o, 1, &e) != XIZ_OK) { fprintf(stderr, "  %s\n", e.message); return -1; }
+    if (xiz_writer_add_data(w, "a.txt", "uno\n", 4, NULL, &e) != XIZ_OK || xiz_writer_finish(w, &e) != XIZ_OK) return -1;
+    xiz_open_options oo;
+    memset(&oo, 0, sizeof oo);
+    oo.password = "p";
+    xiz_archive *a;
+    if (xiz_open_file(&a, path, &oo, &e) != XIZ_OK) { fprintf(stderr, "  %s: %s\n", name, e.message); return -1; }
+    int rc = xiz_pq_status(a, rep, &e);
+    *threshold_safe = -1;
+    for (size_t i = 0; i < xiz_stanza_count(a); i++) {
+        xiz_stanza st;
+        xiz_get_stanza(a, i, &st);
+        if (st.type == 4) *threshold_safe = st.quantum_safe;
+    }
+    xiz_close(a);
+    return rc;
+}
+
+static void test_pq_status(const char *scratch) {
+    char root[1024];
+    snprintf(root, sizeof root, "%s/pqsXXXXXX", scratch);
+    mkdir(scratch, 0755);
+    if (!mkdtemp(root)) { CHECK(0); return; }
+    char sec[64], pub[64], sec_pq[64], pub_pq[1700];
+    uint8_t x_pub[1216], q_pub[1216];
+    size_t kl;
+    CHECK(xiz_generate_identity(0, sec, sizeof sec, pub, sizeof pub) == XIZ_OK);
+    CHECK(xiz_generate_identity(1, sec_pq, sizeof sec_pq, pub_pq, sizeof pub_pq) == XIZ_OK);
+    CHECK(xiz_parse_public_key(pub, strlen(pub), x_pub, sizeof x_pub, &kl) == XIZ_SECRET_X25519);
+    CHECK(xiz_parse_public_key(pub_pq, strlen(pub_pq), q_pub, sizeof q_pub, &kl) == XIZ_SECRET_XWING);
+    xiz_recipient pw, x, q;
+    memset(&pw, 0, sizeof pw); memset(&x, 0, sizeof x); memset(&q, 0, sizeof q);
+    pw.type = XIZ_RECIPIENT_PASSWORD; pw.label = "Lab"; pw.password = "p";
+    x.type = XIZ_RECIPIENT_X25519; x.label = "Vecchio"; x.public_key = x_pub;
+    q.type = XIZ_RECIPIENT_XWING; q.label = "Nuovo"; q.public_key = q_pub;
+    xiz_pq_report rep;
+    int ts;
+
+    xiz_recipient r1[2] = {pw, q};
+    CHECK(pq_archive(root, "complete.xiz", r1, 2, NULL, &rep, &ts) == XIZ_OK && rep.encryption == XIZ_PQ_COMPLETE && rep.exposed == 0);
+    xiz_recipient r2[2] = {pw, x};
+    CHECK(pq_archive(root, "partial.xiz", r2, 2, NULL, &rep, &ts) == XIZ_OK && rep.encryption == XIZ_PQ_PARTIAL && rep.exposed == 1);
+    xiz_recipient r3[1] = {x};
+    /* Only X25519: opened here with the password of nobody, so read the status unopened. */
+    char path[1100];
+    snprintf(path, sizeof path, "%s/classical.xiz", root);
+    {
+        xiz_writer_options o;
+        memset(&o, 0, sizeof o);
+        o.recipients = r3; o.recipient_count = 1;
+        xiz_writer *w; xiz_error e;
+        CHECK(xiz_writer_create(&w, path, &o, 1, &e) == XIZ_OK && xiz_writer_add_data(w, "a.txt", "uno\n", 4, NULL, &e) == XIZ_OK
+              && xiz_writer_finish(w, &e) == XIZ_OK);
+        xiz_open_options oo;
+        memset(&oo, 0, sizeof oo);
+        uint8_t xs[32];
+        CHECK(xiz_parse_secret(sec, strlen(sec), xs) == XIZ_SECRET_X25519);
+        oo.identities = (const uint8_t (*)[32])&xs; oo.identity_count = 1;
+        xiz_archive *a;
+        CHECK(xiz_open_file(&a, path, &oo, &e) == XIZ_OK);
+        if (a) {
+            CHECK(xiz_pq_status(a, &rep, &e) == XIZ_OK && rep.encryption == XIZ_PQ_CLASSICAL && rep.exposed == 1);
+            xiz_close(a);
+        }
+    }
+    /* 2 of 3 custodians: exposed only when 2 of them are on X25519. */
+    xiz_custodian cu[3];
+    memset(cu, 0, sizeof cu);
+    cu[0].type = XIZ_RECIPIENT_X25519; cu[0].label = "C1"; cu[0].public_key = x_pub;
+    cu[1].type = XIZ_RECIPIENT_PASSWORD; cu[1].label = "C2"; cu[1].password = "c2";
+    cu[2].type = XIZ_RECIPIENT_XWING; cu[2].label = "C3"; cu[2].public_key = q_pub;
+    xiz_threshold th = {2, cu, 3, "Custodi", NULL, 0};
+    xiz_recipient r4[1] = {pw};
+    CHECK(pq_archive(root, "t1.xiz", r4, 1, &th, &rep, &ts) == XIZ_OK && rep.encryption == XIZ_PQ_COMPLETE && ts == 1);
+    cu[1].type = XIZ_RECIPIENT_X25519; cu[1].public_key = x_pub; cu[1].password = NULL;
+    CHECK(pq_archive(root, "t2.xiz", r4, 1, &th, &rep, &ts) == XIZ_OK && rep.encryption == XIZ_PQ_PARTIAL && rep.exposed == 1 && ts == 0);
+    CHECK(rep.pq_signatures == 0 && rep.classical_signatures == 0 && rep.downgraded_signatures == 0);
+}
+
+/* ---------------------------------------------------------------- XIZ 1.15 (§26) */
+
+static int kem_seed(const char *path, uint8_t seed[32]) {
+    size_t n;
+    uint8_t *b = slurp(path, &n);
+    if (!b) return 0;
+    int kind = xiz_parse_secret((const char *)b, n, seed);
+    free(b);
+    return kind == XIZ_SECRET_KEM2;
+}
+
+static int open_kem(const uint8_t *b, size_t n, const uint8_t seed[32], const char *pw, xiz_error *e) {
+    xiz_open_options o;
+    memset(&o, 0, sizeof o);
+    o.kem_identities = (const uint8_t(*)[32])seed;
+    o.kem_identity_count = seed ? 1 : 0;
+    o.password = pw;
+    xiz_source s;
+    xiz_source_memory(&s, b, n);
+    xiz_archive *a = NULL;
+    int rc = xiz_open(&a, &s, &o, e);
+    if (a) xiz_close(a);
+    return rc;
+}
+
+/* kem 2 stanzas (§26.1) of the fixture written by Xipper: damaged ciphertext or key id never opens; a
+ * known kem with the wrong ct_length, or an unknown kem, refuses the stanza and not the archive; the
+ * composite signature (§26.2) verifies with its components reported. */
+static void test_kem_stanza(const char *dir) {
+    char path[1024];
+    uint8_t seed[32];
+    xiz_error e;
+    snprintf(path, sizeof path, "%s/identity-kem2.key", dir);
+    CHECK(kem_seed(path, seed));
+    snprintf(path, sizeof path, "%s/kem2.xiz", dir);
+    size_t n;
+    uint8_t *b = slurp(path, &n);
+    CHECK(b != NULL);
+    if (!b) return;
+    CHECK(open_kem(b, n, seed, NULL, &e) == XIZ_OK);
+    uint8_t *blk = b + XIZ_SUPERBLOCK;
+    size_t klen = rd32(b + 32);
+    if (!(klen > 10 && XIZ_SUPERBLOCK + klen <= n)) { CHECK(0); free(b); return; }
+    size_t body = find_stanza(blk, klen, 10);
+    CHECK(body != 0 && blk[body] == 2 && rd16(blk + body + 1) == 1600);
+    if (!body) { free(b); return; }
+    int opened = 0;
+    for (size_t i = 3; i < 3 + 1600 + 8; i += i < 1560 ? 89 : 1) {  /* ML-KEM part sampled, X25519 part and id every byte */
+        blk[body + i] ^= 0x01;
+        fix_keys_crc(blk, klen);
+        if (open_kem(b, n, seed, NULL, &e) == XIZ_OK) opened++;
+        blk[body + i] ^= 0x01;
+    }
+    fix_keys_crc(blk, klen);
+    CHECK(opened == 0);
+    /* ct_length 1599 over 1600 bytes: the stanza no longer parses and nothing opens (the aligned case,
+     * one byte removed, is refused as a stanza only: XizKEMTests.malformedAndUnknownKEM) */
+    blk[body + 1] = 0x3f;
+    fix_keys_crc(blk, klen);
+    int rc = open_kem(b, n, seed, NULL, &e);
+    CHECK(rc != XIZ_OK);
+    blk[body + 1] = 0x40;
+    /* an unknown kem: skipped, listed with its kem byte */
+    blk[body] = 7;
+    fix_keys_crc(blk, klen);
+    CHECK(open_kem(b, n, seed, NULL, &e) == XIZ_E_WRONG_PASSWORD);
+    blk[body] = 2;
+    fix_keys_crc(blk, klen);
+    xiz_archive *a = NULL;
+    xiz_open_options o;
+    memset(&o, 0, sizeof o);
+    o.kem_identities = (const uint8_t(*)[32])seed;
+    o.kem_identity_count = 1;
+    xiz_source s;
+    xiz_source_memory(&s, b, n);
+    CHECK(xiz_open(&a, &s, &o, &e) == XIZ_OK);
+    if (a) {
+        xiz_info info;
+        xiz_get_info(a, &info);
+        CHECK(info.version_minor == 15);
+        int kem_stanzas = 0;
+        for (size_t i = 0; i < xiz_stanza_count(a); i++) {
+            xiz_stanza st;
+            xiz_get_stanza(a, i, &st);
+            if (st.type == 10 || st.type == 11) { kem_stanzas++; CHECK(st.kem == 2 && st.quantum_safe); }
+        }
+        CHECK(kem_stanzas == 2);
+        xiz_signature sg;
+        CHECK(xiz_get_signature(a, 0, &sg, &e) == XIZ_OK);
+        static const uint8_t zero[32];
+        CHECK(sg.is_signed && sg.valid && sg.algorithm == 6 && sg.component_count == 2 && sg.components[0] == 1 &&
+              sg.components[1] == 17 && !sg.unknown_components && memcmp(sg.public_key, zero, 32) != 0);
+        xiz_pq_report rep;
+        CHECK(xiz_pq_status(a, &rep, &e) == XIZ_OK && rep.encryption == XIZ_PQ_COMPLETE && rep.pq_signatures == 1 &&
+              rep.classical_signatures == 0);
+        xiz_close(a);
+    }
+    free(b);
+}
+
+/* libxiz writes kem 2 (§26.1): a recipient and a custodian, read back with the identity and with the
+ * custodian and a password; version_minor 15; key texts round trip. */
+static void test_kem_writer(const char *scratch) {
+    char root[1024];
+    snprintf(root, sizeof root, "%s/kemXXXXXX", scratch);
+    mkdir(scratch, 0755);
+    if (!mkdtemp(root)) { CHECK(0); return; }
+    char sec1[96], pub1[2200], sec2[96], pub2[2200], again[2200];
+    static uint8_t k1[1601], k2[1601];
+    uint8_t s1[32], s2[32];
+    size_t kl;
+    CHECK(xiz_generate_identity(2, sec1, sizeof sec1, pub1, sizeof pub1) == XIZ_OK);
+    CHECK(xiz_generate_identity(2, sec2, sizeof sec2, pub2, sizeof pub2) == XIZ_OK);
+    CHECK(strncmp(sec1, "XIZ-SECRET-KEY-KEM-1-", 21) == 0 && strncmp(pub1, "xizkem1", 7) == 0 && strlen(pub1) == 7 + 2135);
+    CHECK(xiz_parse_public_key(pub1, strlen(pub1), k1, sizeof k1, &kl) == XIZ_SECRET_KEM2 && kl == 1601 && k1[0] == 2);
+    CHECK(xiz_parse_public_key(pub2, strlen(pub2), k2, sizeof k2, &kl) == XIZ_SECRET_KEM2);
+    CHECK(xiz_parse_public_key(pub1, strlen(pub1), k1, 1216, &kl) == XIZ_E_ARG);  /* cap too small */
+    CHECK(xiz_parse_secret(sec1, strlen(sec1), s1) == XIZ_SECRET_KEM2);
+    CHECK(xiz_parse_secret(sec2, strlen(sec2), s2) == XIZ_SECRET_KEM2);
+    CHECK(xiz_public_from_secret(sec1, strlen(sec1), again, sizeof again) == XIZ_OK && strcmp(again, pub1) == 0);
+    /* kem byte 3 (base64url of 0x03 ‖ 32 zero bytes): not kem 2, refused */
+    CHECK(xiz_parse_secret("XIZ-SECRET-KEY-KEM-1-AwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", 65, s2) == XIZ_E_ARG);
+    CHECK(xiz_parse_secret(sec2, strlen(sec2), s2) == XIZ_SECRET_KEM2);
+    xiz_recipient r;
+    memset(&r, 0, sizeof r);
+    r.type = XIZ_RECIPIENT_KEM; r.label = "Alto"; r.public_key = k1;
+    xiz_custodian cu[2];
+    memset(cu, 0, sizeof cu);
+    cu[0].type = XIZ_RECIPIENT_KEM; cu[0].label = "K"; cu[0].public_key = k2;
+    cu[1].type = XIZ_RECIPIENT_PASSWORD; cu[1].label = "P"; cu[1].password = "pw";
+    xiz_threshold th;
+    memset(&th, 0, sizeof th);
+    th.k = 2; th.custodians = cu; th.custodian_count = 2; th.label = "Comitato";
+    char path[1100];
+    snprintf(path, sizeof path, "%s/kem.xiz", root);
+    xiz_writer_options o;
+    memset(&o, 0, sizeof o);
+    o.kdf_memory_kib = 19456; o.kdf_iterations = 1; o.kdf_parallelism = 1;
+    o.recipients = &r; o.recipient_count = 1;
+    o.thresholds = &th; o.threshold_count = 1;
+    xiz_writer *w;
+    xiz_error e;
+    int rc = xiz_writer_create(&w, path, &o, 1, &e);
+    CHECK(rc == XIZ_OK);
+    if (rc != XIZ_OK) { fprintf(stderr, "  %s\n", e.message); return; }
+    CHECK(xiz_writer_add_data(w, "a.txt", "uno\n", 4, NULL, &e) == XIZ_OK && xiz_writer_finish(w, &e) == XIZ_OK);
+    size_t n;
+    uint8_t *b = slurp(path, &n);
+    CHECK(b != NULL);
+    if (!b) return;
+    CHECK(rd16(b + 10) == 15);
+    CHECK(open_kem(b, n, s1, NULL, &e) == XIZ_OK);
+    CHECK(open_kem(b, n, s2, "pw", &e) == XIZ_OK);
+    CHECK(open_kem(b, n, s2, NULL, &e) == XIZ_E_WRONG_PASSWORD);  /* one custodian of two */
+    CHECK(open_kem(b, n, NULL, "pw", &e) == XIZ_E_WRONG_PASSWORD);
+    free(b);
+    /* only kem 2 is written */
+    k1[0] = 3;
+    CHECK(xiz_writer_create(&w, path, &o, 1, &e) != XIZ_OK);
+    k1[0] = 2;
+}
+
 int main(int argc, char **argv) {
     if (argc != 3) { fprintf(stderr, "usage: xiz_security FIXTURES SCRATCH\n"); return 2; }
     test_pq_stanza(argv[1]);
@@ -1263,6 +1520,9 @@ int main(int argc, char **argv) {
     test_callbacks(argv[2]);
     test_writer(argv[2]);
     test_writer13(argv[2]);
+    test_pq_status(argv[2]);
+    test_kem_stanza(argv[1]);
+    test_kem_writer(argv[2]);
     test_fixture_flips(argv[1]);
     test_erased_slot(argv[1]);
     if (failures) { fprintf(stderr, "security: %d of %d checks failed\n", failures, checks); return 1; }

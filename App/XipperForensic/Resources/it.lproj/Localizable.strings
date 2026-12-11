@@ -340,3 +340,4 @@
 "delivery copy" = "copia di consegna";
 "e.g. Procura di Milano, dott. Rossi" = "es. Procura di Milano, dott. Rossi";
 "xizpk1… or xizpq1…" = "xizpk1… o xizpq1…";
+"A classical Ed25519 key: a quantum computer could forge its signatures. Create a new key: new keys are hybrid (Ed25519 + ML-DSA-65)." = "Chiave Ed25519 classica: un computer quantistico potrebbe falsificarne le firme. Crea una nuova chiave: le nuove chiavi sono ibride (Ed25519 + ML-DSA-65).";

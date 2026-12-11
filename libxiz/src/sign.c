@@ -6,6 +6,7 @@
 #include "bearssl_ec.h"
 #include "bearssl_rsa.h"
 #include "mldsa.h"
+#include "mldsa87.h"
 
 #include <stdio.h>
 
@@ -98,6 +99,11 @@ typedef struct {
     const uint8_t *sig;
     size_t sig_len;
     uint32_t token_len;
+    /* algorithm 6 (§26.2): 2–4 components, strictly ascending, each with its key and signature */
+    int n_comp;
+    uint8_t comp_id[4];
+    const uint8_t *comp_key[4], *comp_sig[4];
+    size_t comp_key_len[4], comp_sig_len[4];
 } sig_record;
 
 static int record_parse(const uint8_t *b, size_t n, sig_record *r) {
@@ -112,6 +118,15 @@ static int record_parse(const uint8_t *b, size_t n, sig_record *r) {
         r->pk = rb_take(&q, 32 + XIZ_MLDSA_PUBLICKEY);
     } else if (r->algorithm == 5) {
         r->pk = rb_take(&q, 65 + XIZ_MLDSA_PUBLICKEY);
+    } else if (r->algorithm == 6) {
+        r->n_comp = rb_u8(&q);
+        if (r->n_comp < 2 || r->n_comp > 4) return 0;
+        for (int i = 0; i < r->n_comp && !q.bad; i++) {
+            r->comp_id[i] = rb_u8(&q);
+            if (i && r->comp_id[i] <= r->comp_id[i - 1]) return 0;
+            r->comp_key_len[i] = rb_u16(&q);
+            r->comp_key[i] = rb_take(&q, r->comp_key_len[i]);
+        }
     } else if (r->algorithm == 2 || r->algorithm == 3) {
         r->chain_count = rb_u16(&q);
         if (r->chain_count < 1 || r->chain_count > 16) return 0;
@@ -130,8 +145,20 @@ static int record_parse(const uint8_t *b, size_t n, sig_record *r) {
     r->label = rb_take(&q, r->label_len);
     r->time = (int64_t)rb_u64(&q);
     r->previous = rb_take(&q, 32);
-    r->sig_len = r->algorithm == 1 ? 64 : (r->algorithm == 4 || r->algorithm == 5) ? 64 + XIZ_MLDSA_SIGNATURE : rb_u16(&q);
-    r->sig = rb_take(&q, r->sig_len);
+    if (r->algorithm == 6) {
+        r->sig = q.p + q.at;
+        for (int i = 0; i < r->n_comp && !q.bad; i++) {
+            uint32_t len = rb_u32(&q);
+            if (len > 65536) return 0;
+            r->comp_sig_len[i] = len;
+            r->comp_sig[i] = rb_take(&q, len);
+        }
+        if (q.bad) return 0;
+        r->sig_len = (size_t)(q.p + q.at - r->sig);
+    } else {
+        r->sig_len = r->algorithm == 1 ? 64 : (r->algorithm == 4 || r->algorithm == 5) ? 64 + XIZ_MLDSA_SIGNATURE : rb_u16(&q);
+        r->sig = rb_take(&q, r->sig_len);
+    }
     r->token_len = rb_u32(&q);
     rb_take(&q, r->token_len);
     return !q.bad && rb_left(&q) == 0;
@@ -140,8 +167,63 @@ static int record_parse(const uint8_t *b, size_t n, sig_record *r) {
 /* The signer certificate's public key, with BearSSL's X.509 decoder (no chain validation here:
  * which issuers to trust is the reader's decision; libxiz reports the certificate's SHA-256). */
 
+static int cert_verify(int algorithm, const uint8_t *cert, size_t cert_len, const uint8_t *sig, size_t sig_len,
+                       const uint8_t *msg, size_t msg_len);
+
+/* Composite (§26.2) components this reader knows. */
+static int comp_known(uint8_t id) { return id == 1 || id == 2 || id == 3 || id == 4 || id == 16 || id == 17; }
+
+/* One component over the message; 0 when it does not verify. */
+static int comp_verify(uint8_t id, const uint8_t *key, size_t key_len, const uint8_t *sig, size_t sig_len,
+                       const uint8_t *msg, size_t msg_len) {
+    uint8_t ctx[8] = {'X', 'I', 'Z', '1', '1', '5', 'c', id};
+    switch (id) {
+    case 1:
+        return key_len == 32 && sig_len == 64 && crypto_ed25519_check(sig, key, msg, msg_len) == 0;
+    case 2:
+    case 3: {  /* the chain as §13.5: u16 count, then u32 length ‖ DER; the first is the signer's */
+        if (key_len < 6) return 0;
+        uint32_t len = rd32(key + 2);
+        if ((size_t)len > key_len - 6) return 0;
+        return cert_verify(id, key + 6, len, sig, sig_len, msg, msg_len);
+    }
+    case 4: {
+        if (key_len != 65 || key[0] != 0x04 || sig_len != 64) return 0;
+        uint8_t h[32], q[65];
+        memcpy(q, key, 65);
+        br_ec_public_key ec = { BR_EC_secp256r1, q, 65 };
+        sha256(msg, msg_len, h);
+        return br_ecdsa_i31_vrfy_raw(&br_ec_p256_m31, h, 32, &ec, sig, 64) == 1;
+    }
+    case 16:
+        return key_len == XIZ_MLDSA_PUBLICKEY && sig_len == XIZ_MLDSA_SIGNATURE &&
+               xiz_mldsa65_verify(sig, msg, msg_len, ctx, sizeof ctx, key) == 0;
+    case 17:
+        return key_len == XIZ_MLDSA87_PUBLICKEY && sig_len == XIZ_MLDSA87_SIGNATURE &&
+               xiz_mldsa87_verify(sig, msg, msg_len, ctx, sizeof ctx, key) == 0;
+    default:
+        return 0;
+    }
+}
+
+/* Valid only when every component is known and verifies, with at least one post-quantum one (≥ 16). */
+static int composite_verify(const sig_record *r, const uint8_t *msg, size_t msg_len, int *unknown) {
+    int ok = 1, pq = 0;
+    *unknown = 0;
+    for (int i = 0; i < r->n_comp; i++) {
+        if (!comp_known(r->comp_id[i])) { (*unknown)++; ok = 0; continue; }
+        if (!comp_verify(r->comp_id[i], r->comp_key[i], r->comp_key_len[i], r->comp_sig[i], r->comp_sig_len[i], msg, msg_len)) ok = 0;
+        if (r->comp_id[i] >= 16) pq = 1;
+    }
+    return ok && pq;
+}
+
 static int sig_verify(const sig_record *r, const uint8_t *msg, size_t msg_len) {
     if (r->algorithm == 1) return crypto_ed25519_check(r->sig, r->pk, msg, msg_len) == 0;
+    if (r->algorithm == 6) {
+        int unknown;
+        return composite_verify(r, msg, msg_len, &unknown);
+    }
     if (r->algorithm == 4) {
         /* Both halves, on the same message; the ML-DSA one with its FIPS 204 context. */
         static const uint8_t ctx[] = "XIZ112hybrid";
@@ -159,20 +241,25 @@ static int sig_verify(const sig_record *r, const uint8_t *msg, size_t msg_len) {
         return br_ecdsa_i31_vrfy_raw(&br_ec_p256_m31, h, 32, &ec, r->sig, 64) == 1 &&
                xiz_mldsa65_verify(r->sig + 64, msg, msg_len, ctx, sizeof ctx - 1, r->pk + 65) == 0;
     }
+    return cert_verify(r->algorithm, r->cert, r->cert_len, r->sig, r->sig_len, msg, msg_len);
+}
+
+static int cert_verify(int algorithm, const uint8_t *cert, size_t cert_len, const uint8_t *sig, size_t sig_len,
+                       const uint8_t *msg, size_t msg_len) {
     br_x509_decoder_context dc;
     br_x509_decoder_init(&dc, NULL, NULL);
-    br_x509_decoder_push(&dc, r->cert, r->cert_len);
+    br_x509_decoder_push(&dc, cert, cert_len);
     const br_x509_pkey *pk = br_x509_decoder_get_pkey(&dc);
     if (!pk || br_x509_decoder_last_error(&dc) != 0) return 0;
     uint8_t h[32];
     sha256(msg, msg_len, h);
-    if (r->algorithm == 2) {
+    if (algorithm == 2) {
         if (pk->key_type != BR_KEYTYPE_EC || pk->key.ec.curve != BR_EC_secp256r1) return 0;
-        return br_ecdsa_i31_vrfy_asn1(&br_ec_p256_m31, h, 32, &pk->key.ec, r->sig, r->sig_len) == 1;
+        return br_ecdsa_i31_vrfy_asn1(&br_ec_p256_m31, h, 32, &pk->key.ec, sig, sig_len) == 1;
     }
     if (pk->key_type != BR_KEYTYPE_RSA || pk->key.rsa.nlen < 256) return 0;
     uint8_t out[32];
-    if (!br_rsa_i31_pkcs1_vrfy(r->sig, r->sig_len, BR_HASH_OID_SHA256, 32, &pk->key.rsa, out)) return 0;
+    if (!br_rsa_i31_pkcs1_vrfy(sig, sig_len, BR_HASH_OID_SHA256, 32, &pk->key.rsa, out)) return 0;
     return ct_equal(out, h, 32);
 }
 
@@ -259,7 +346,7 @@ int xiz_get_signature(xiz_archive *a, uint32_t segment, xiz_signature *o, xiz_er
         sig_record r;
         int is_signed = d->signature_len && record_parse(d->signature, d->signature_len, &r);
         /* A record of an algorithm this reader does not know (§13.5): signed, not verified. */
-        int unknown = !is_signed && d->signature_len && (d->signature[0] < 1 || d->signature[0] > 5);
+        int unknown = !is_signed && d->signature_len && (d->signature[0] < 1 || d->signature[0] > 6);
         uint8_t chained[32] = {0};
         int valid = 0, chain_ok = 0;
         if (is_signed) {
@@ -267,6 +354,13 @@ int xiz_get_signature(xiz_archive *a, uint32_t segment, xiz_signature *o, xiz_er
             build_message(&m, a->sb.id, k, d->raw, d->signed_len, s[k].ft.previous, &r);
             if (m.oom) { wb_free(&m); free(s); return FAIL(XIZ_E_NOMEM, "out of memory"); }
             valid = sig_verify(&r, m.p, m.n);
+            if (r.algorithm == 6 && k == segment) {
+                int unk = 0;
+                composite_verify(&r, m.p, m.n, &unk);
+                o->unknown_components = unk;
+                o->component_count = r.n_comp;
+                for (int i = 0; i < r.n_comp; i++) o->components[i] = r.comp_id[i];
+            }
             chain_ok = memcmp(r.previous, previous, 32) == 0;
             wb_put(&m, r.sig, r.sig_len);
             sha256(m.p, m.n, chained);
@@ -288,6 +382,12 @@ int xiz_get_signature(xiz_archive *a, uint32_t segment, xiz_signature *o, xiz_er
                 if (r.algorithm == 1) memcpy(o->public_key, r.pk, 32);
                 else if (r.algorithm == 4) { memcpy(o->public_key, r.pk, 32); sha256(r.pk, 32 + XIZ_MLDSA_PUBLICKEY, o->key_sha256); }
                 else if (r.algorithm == 5) sha256(r.pk, 65 + XIZ_MLDSA_PUBLICKEY, o->key_sha256);
+                else if (r.algorithm == 6) {
+                    sha256(r.key, r.key_len, o->key_sha256);
+                    for (int i = 0; i < r.n_comp; i++)
+                        if (r.comp_id[i] == 1 && r.comp_key_len[i] == 32) memcpy(o->public_key, r.comp_key[i], 32);
+                    if (o->unknown_components) o->unknown_algorithm = 1;
+                }
                 else { sha256(r.cert, r.cert_len, o->certificate_sha256); o->chain_count = r.chain_count; }
                 o->time = r.time;
                 o->has_timestamp = r.token_len > 0;
@@ -639,6 +739,7 @@ int xiz_verify_proof(const char *json, size_t json_len, const uint8_t *content, 
         if (rec.algorithm == 1) memcpy(o->signer_key, rec.pk, 32);
         else if (rec.algorithm == 4) sha256(rec.pk, 32 + XIZ_MLDSA_PUBLICKEY, o->signer_key);
         else if (rec.algorithm == 5) sha256(rec.pk, 65 + XIZ_MLDSA_PUBLICKEY, o->signer_key);
+        else if (rec.algorithm == 6) sha256(rec.key, rec.key_len, o->signer_key);
         else sha256(rec.cert, rec.cert_len, o->signer_key);
         o->signed_at = rec.time;
     }
