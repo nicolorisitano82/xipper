@@ -152,6 +152,15 @@ xipper history out.xiz
 
 If you set a time-stamp authority (RFC 3161 URL) in **Settings › Keys**, each signature also gets a time-stamp. The authority's own signature then proves that your signature existed at that time. This is the only case in which Xipper contacts a server when signing. From the command line: `--timestamp URL`.
 
+### Renewable proof of existence
+
+A time-stamp proves something only as long as its authority's certificate is valid and its algorithms hold. **Proof of existence** in the inspector keeps that proof alive, for any archive (signed or not):
+- **Time-Stamp Now** asks the authority set in **Settings › Keys** for a time-stamp of the archive as it is, and writes it to `name.xiz.ers` next to the archive (an RFC 4998 evidence record);
+- **Renew** adds a time-stamp over the previous ones. Do it before the date the inspector shows (the end of the authority's certificate). Each renewal keeps all the earlier proof: the record proves the archive existed on the first date, however old.
+- When the archive changes (a new version), the old record still covers the versions it was made for; **Time-Stamp Now** adds a record for the archive as it is now.
+
+Keep the `.ers` file with the archive: copying the archive alone loses the proof. From the command line, `xipper ers` also renews with a stronger hash (`--digest sha512`), before SHA-256 weakens.
+
 ### Signed Apple Archives
 
 With a signing key, an Apple Archive (`.aar`) can be signed too (signed, not encrypted: AEA profile 0). macOS's `aea` checks it with the key `xipper history --aea-pem FILE` writes.

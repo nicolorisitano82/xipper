@@ -77,7 +77,7 @@ Ogni ottimizzazione deve avere un percorso portabile di riserva, test di equival
 
 - ✅ dati di recupero **PAR2** scritti da zero dalla specifica (Reed-Solomon su GF(2^16)), compatibili con par2cmdline e MultiPar: `xipper par2 create|verify|repair`, «Crea dati di recupero» nell'inspector, opzione per crearli dopo ogni compressione;
 - ✅ «Ripara» nella vista delle voci danneggiate quando c'è un `.par2`;
-- ✅ accelerazione NEON di GF(2^16) (punto 2); da fare: ricerca dei blocchi spostati (come par2cmdline).
+- ✅ accelerazione NEON di GF(2^16) (punto 2); ✅ ricerca dei blocchi spostati (come par2cmdline), fatta il 23/10/2026 (vedi sotto).
 
 ### 5. Modifica degli archivi — ✅ 22/10/2026
 
@@ -186,7 +186,26 @@ Un ZIP che lettori diversi interpretano in modi diversi viene rifiutato con «am
 - ✅ nomi: NUL rifiutato; due voci con lo stesso percorso (anche NFC e NFD) rifiutate; flag UTF-8 più un nome Unicode Info-ZIP diverso rifiutato. I nomi che differiscono solo per le maiuscole restano validi: in estrazione su un volume che non distingue le maiuscole si tengono entrambi («A 2.txt»);
 - ✅ nella verifica (`xipper test`, Verifica nell'app): header locali nascosti negli spazi tra le voci, che solo i lettori in streaming vedono;
 - ✅ test: `ZipAmbiguityTests` con un ZIP costruito byte per byte per ogni caso, più le varianti legittime (commento, byte in coda, ZIP64 coerente); nessun falso positivo sul corpus di interop né su 122 ZIP, documenti Office, EPUB e JAR veri presenti sul Mac.
-- Non fatto: il confronto con l'elenco completo dei 14 tipi di ZipDiff (serve il testo integrale dell'articolo). La firma «sui byte estratti» non riguarda ZIP: Xipper firma solo XIZ e Apple Archive.
+- ✅ **confronto con i 14 tipi di ZipDiff** (12/12/2026, dal testo integrale, §5.2 dell'articolo). Rifiutati con «ambiguous ZIP», ognuno con un caso costruito byte per byte in `ZipAmbiguityTests` e la variante legittima accanto:
+
+  | Tipo | Cosa | In Xipper |
+  |---|---|---|
+  | A1 metodo | metodo diverso tra header locale e central directory | rifiutato (2.5) |
+  | A2 dimensioni | header locale, data descriptor, campi ZIP64 locali e doppi | rifiutati: header locale (2.5); **nuovi**: data descriptor diverso, ZIP64 locale diverso, due campi ZIP64 |
+  | A3 nome | nome Unicode Info-ZIP (0x7075) | flag UTF-8 + nome diverso (2.5); **nuovi**: due campi, campo con CRC o versione non validi e nome diverso, nome Unicode solo nell'header locale |
+  | A4 cartella finta | cartella secondo il nome o gli attributi, con dati | **nuovo**: una cartella con contenuto è rifiutata |
+  | A5 cifratura finta | flag di cifratura, campo AES | flag diverso (2.5); **nuovo**: campo WinZip AES senza metodo 99 o senza flag |
+  | B1 doppioni | stesso percorso due volte | rifiutato (2.5), anche NFC/NFD |
+  | B2 caratteri non validi | NUL, controllo, caratteri vietati su Windows | NUL rifiutato; gli altri restano come sono (nessuna sostituzione, quindi nessun doppione creato da Xipper) |
+  | B3 forma del percorso | `./a`, `a//b`, `a\b`, `/a`, `C:a` | **nuovo**: confrontati nella forma in cui si estraggono, i doppioni sono rifiutati |
+  | B4 maiuscole | `A.txt` e `a.txt` | accettato per scelta: su un volume che non distingue le maiuscole l'estrazione li tiene entrambi |
+  | C1 streaming | header locali senza voce, data descriptor ambigui | spazi tra le voci (2.5); **nuovi**: header locale prima della prima voce, firma di data descriptor dentro i dati non compressi con descriptor |
+  | C2 record di fine | più record, commento troncato | più record (2.5); **nuovo**: un record con commento troncato dopo quello vero |
+  | C3 numero di voci | contatori e dimensione del central directory | contatore totale e dimensione (2.5); **nuovo**: voci del disco diverse dal totale con un solo disco. Tollerato il contatore che riparte da 0 oltre 65535 voci senza ZIP64 |
+  | C4 offset | offset contro dimensione del central directory | **nuovi**: offset oltre la posizione data dalla dimensione; dati in testa con un altro central directory dove punta l'offset (gli autoestraenti restano validi) |
+  | C5 ZIP64 | locatore, record ZIP64 e classico | campi coerenti (2.5); **nuovo**: due record ZIP64 diversi (dove punta il locatore e subito prima) |
+
+  Nessun falso positivo nuovo su 400 ZIP, documenti Office, EPUB e JAR presenti sul Mac (l'unico rifiutato, un JAR di Nextflow, contiene davvero due `Capsule.class` diversi, ed era già rifiutato). La firma «sui byte estratti» non riguarda ZIP: Xipper firma solo XIZ e Apple Archive.
 
 #### C. Quarantena e nomi ingannevoli — ✅ fatto (01/11/2026)
 - ✅ **buco chiuso: volume montato.** I file di un archivio montato non avevano la quarantena: un'app scaricata, aperta dal volume, saltava Gatekeeper (la classe di CVE-2022-42821 di Archive Utility). Ora il server WebDAV presenta accanto a ogni file e cartella un «._nome» AppleDouble con la quarantena dell'archivio, che il client WebDAV di macOS legge come attributo esteso. Il valore è identico a quello dell'archivio: copyfile lo riscriverebbe nella forma interna «q/…», quindi viene impacchettato con un nome sostitutivo poi scambiato. Rispetta la preferenza dell'app; in CLI `xipper mount --no-quarantine`;
@@ -233,7 +252,7 @@ Aggiornato il 02/11/2026, dallo studio [Algoritmi e funzioni per Xipper](reports
   - da fare con il kit in `dist/test-2.5.1/` (con istruzioni in `LEGGIMI.txt`, fuori dal repo): banner dei nomi ingannevoli, Gatekeeper su un'app aperta da un volume montato, foglio «Cambia formato…» su ZIP e 7z solido;
 - ✅ **147 archivi «veri» dai test di libarchive 3.8.11** (WinZip AES in 6 metodi, PKWARE, 7-Zip, jar, nomi CP866/CP932, SFX, casi malformati e di fuzzing) in `Fixtures/libarchive`, con `LibarchiveVectorTests`: quelli validi devono passare, quelli malformati vanno rifiutati senza crash, come in libarchive. Problemi trovati e corretti:
   - un 7z **vuoto** era rifiutato come «scrittura interrotta»: ora si distinguono dal CRC;
-  - filtro **IA64** nei 7z, mancante;
+  - filtro **IA64** nei 7z, mancante: ✅ aggiunto (`BranchFilter`, come liblzma `simple/ia64.c`);
   - **7z autoestraenti** (.exe e ELF) non riconosciuti: ora si aprono, si verificano e si convertono; modificarli è rifiutato, perché si perderebbe il programma;
   - il controllo «ambiguo» della 2.5 rifiutava un nome diverso tra header locale e central directory anche quando il nome Unicode (0x7075) dell'header locale è proprio quello del central directory: ora è accettato, gli altri casi restano rifiutati;
   - messaggio più chiaro per un central directory cifrato (PKWARE strong encryption, non supportata);
@@ -602,10 +621,19 @@ Nessun cambio di formato; spec §25 (informativa).
 - ✅ firma composita con chiavi che non escono dal dispositivo (11/12/2026): certificato o smart card + ML-DSA-65/87 (componenti 2/3 + 16/17: `xipper create --certificate NOME --sign CHIAVE`, nell'app «Insieme al certificato firma anche», xipper-forensic `--certificate` + `--sign`) e Secure Enclave di livello alto, P-256 + ML-DSA-87 (componenti 4 + 17, `keygen --signing --secure-enclave --level 5`, nell'app «Nel Secure Enclave, livello alto»); libxiz riporta il certificato del componente, Windows ne mostra l'impronta; vettori `signed-cert-c`, `signed-cert-c-tampered`, `signed-se-c`;
 - decisione (11/12/2026): libxiz e l'app Windows **non firmano**, verificano soltanto; si firma con Xipper su Mac (anche con smart card, Secure Enclave e chiavi post-quantum);
 - ✅ traduzioni: una stringa non ancora tradotta in una lingua mostra l'inglese (stato «needs_review»), mai l'italiano; `translations.py` scrive comunque la lingua e segnala le voci in inglese; tedesco, giapponese e cinese completi;
-- ✅ francese e spagnolo completi (88 stringhe dei documenti firmati e delle chiavi mancavano, per cui `translations.py` non scriveva le due lingue); tedesco, giapponese e cinese: 19 voci ancora in italiano;
+- ✅ francese e spagnolo completi (88 stringhe dei documenti firmati e delle chiavi mancavano, per cui `translations.py` non scriveva le due lingue); poi completati anche tedesco, giapponese e cinese (nessuna voce in italiano o da rivedere, verificato il 12/12/2026);
 - ✅ **kem 3** (11/12/2026): identità nel Secure Enclave, ML-KEM-1024 + ECDH P-256, entrambe le chiavi segrete nel Secure Enclave (X25519 non c'è, P-256 sì); combinatore come il kem 2 con etichetta `XIZ115-1024-P256`; chi scrive può essere chiunque (Xipper, libxiz con mlkem-native e BearSSL, app Windows), apre solo quel Mac. `xipper keygen --secure-enclave`, nell'app «Nel Secure Enclave, livello alto»; `xiz create --to CHIAVE` (destinatari a chiave pubblica anche da libxiz: chiude il buco del test libxiz → Xipper); test `XizKEM3Tests`, `test_kem3_writer`, fixture `kem3.pub`, Wine `kem3-create`;
-- da fare: prova a mano con una smart card vera; revisione esterna umana del combinatore del kem 2 prima di congelare la 1.15.
+- da fare: prova a mano con una smart card vera; revisione esterna umana dei combinatori del kem 2 e del kem 3 prima di congelare la 1.15. Pronto il dossier per i revisori ([KEM_REVIEW.md](KEM_REVIEW.md), 12/12/2026): costruzioni, scostamenti dalle bozze CFRG, domande, vettori di prova fissi (`libxiz/tests/fixtures/kem-vectors.json`, verificati da libxiz e da CryptoKit); manca la scelta del revisore e l'invio.
 - ✅ **revisione indipendente del kem 2** (11/12/2026, [REVISIONE_KEM2.md](REVISIONE_KEM2.md)): combinatore, seme, KEK, AAD e interoperabilità a posto. Corretti: X25519 con risultato tutto zero (ora rifiutato anche da libxiz, come da CryptoKit), KEK non azzerate, testi chiave non canonici; spec §26.1 precisata, vettore di prova fisso. Poi chiusi anche i punti aperti: stesso controllo per X-Wing, `public_key_length` nella API di libxiz, segreti temporanei azzerati in Swift, fuzzer con identità KEM.
+
+### 3.8 — rinnovo delle marche temporali (in corso, 12/12/2026)
+Decisione del proprietario (12/12/2026): **solo il file accanto** all'archivio, nessuna modifica al formato XIZ (fase A dello [studio post-quantum §5.3](STUDIO_XIZ_POSTQUANTUM.md); la fase B nei segmenti di custodia forensi non si fa).
+- ✅ **evidence record RFC 4998** in `nome.xiz.ers` (spec §27, informativa): marca iniziale, rinnovo della marca (stesso hash) e rinnovo dell'albero con un hash più forte (SHA-384/512, nuova catena); scelte dei byte come Bouncy Castle dove la RFC non le fissa; per un XIZ il registro copre l'archivio fino a un segmento, quindi resta valido dopo le modifiche e dice quante versioni copre; funziona anche con qualsiasi altro file;
+- ✅ verifica: catene, legame tra catene, certificato di ogni autorità valido alla marca successiva e l'ultimo adesso; data entro cui rinnovare;
+- ✅ `xipper ers stamp | renew | verify [--json]` (`--timestamp`, `--tsa-user`, `--digest`); richieste RFC 3161 anche con SHA-384 e SHA-512;
+- ✅ app: sezione **«Prova d'esistenza»** nell'inspector («Marca ora», «Rinnova», scadenza), con l'autorità di Impostazioni › Chiavi; tradotta in tutte le lingue;
+- ✅ test: `EvidenceRecordTests` (autorità locale con OpenSSL: marca, manomissione dell'archivio e del token, append, rinnovi SHA-256 e SHA-512, scadenza, file qualsiasi, DER, CLI);
+- da fare: verifica incrociata con Bouncy Castle (`bcpkix`, da scaricare: serve l'approvazione); libxiz e l'app Windows non leggono i `.ers` (fuori dal formato); prova in app con un'autorità vera.
 
 ### xipper-forensic (prodotto separato, dalla 3.1 prevista in origine)
 
@@ -619,7 +647,6 @@ Studio del prodotto, dell'interfaccia e delle funzioni in [XIPPER_FORENSIC.md](X
 Gli aspetti legali vanno fatti verificare a un esperto prima di qualsiasi uso.
 
 ### Aperti, senza versione
-- confronto voce per voce con i 14 tipi di ambiguità di ZipDiff (serve il testo integrale dell'articolo);
 - licenze da verificare prima di qualsiasi uso: lzav, kanzi, libbsc, lzham, bzip3 (forse LGPL), packJPG (forse LGPL), libjxl, libFLAC, WavPack.
 
 ### Da non fare
@@ -634,6 +661,7 @@ Creare RAR, ZPAQ, ARC o PEA; autoestraenti (SFX); recupero password a forza brut
 - ✅ **decisioni** (23/10/2026, [XIG_DESIGN.md §11](XIG_DESIGN.md)): estensione `.xig` per gli archivi genomici e `.xiz` per gli altri; Java puro (codec di htsjdk), Python puro con binding nativo solo per i codec; FASTQ in backlog; slice 10k e span 10 provvisori; mate collegati se cadono nella stessa slice, come CRAM 3.0;
 - primo benchmark sul BAM reale (chr20, 6,6 M letture, senza riferimento): XIG 106,6 MB contro CRAM 3.1 normal 106,7 MB e archive 91,7 MB, con lo scrittore di prova in Java; mancano le misure con riferimento e i mate collegati;
 - lettore XIG per IGV, in una sessione separata (branch `xig` di un fork locale, non pubblicato): **fermo** su richiesta del proprietario.
+- **tutta la parte genomica è ferma** (decisione del 12/12/2026): prima di riprenderla serve uno studio approfondito.
 
 ---
 

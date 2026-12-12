@@ -1006,6 +1006,20 @@
   "Nel Secure Enclave, livello alto (non copiabile, Xipper 3.7)…": "Secure Enclave 内、高レベル（コピー不可、Xipper 3.7）…",
   "Identità nel Secure Enclave": "Secure Enclave 内の ID",
   "%@ (questo Mac)": "%@（この Mac）",
-  "L'identità nasce nel Secure Enclave di questo Mac e non ne esce mai: nessuno può copiarla, nemmeno tu. Chiunque può mandarti archivi con la sua chiave pubblica, ma solo questo Mac li apre: se il Mac si rompe, viene inizializzato o sostituito, quegli archivi non si aprono più con lei. Dai sempre anche un'altra chiave o una password per gli archivi importanti. ML-KEM-1024 + P-256 (post-quantum, livello alto); chi ti manda l'archivio deve avere Xipper 3.7 o successivo.": "この ID はこの Mac の Secure Enclave 内で作成され、外に出ることはありません。あなたを含め誰もコピーできません。公開鍵を使えば誰でもアーカイブを送れますが、開けるのはこの Mac だけです。Mac が故障したり、消去・交換されたりすると、それらのアーカイブはこの ID では開けなくなります。重要なアーカイブには必ず別の鍵かパスワードも指定してください。ML-KEM-1024 + P-256（耐量子、高レベル）。送信者には Xipper 3.7 以降が必要です。"
+  "L'identità nasce nel Secure Enclave di questo Mac e non ne esce mai: nessuno può copiarla, nemmeno tu. Chiunque può mandarti archivi con la sua chiave pubblica, ma solo questo Mac li apre: se il Mac si rompe, viene inizializzato o sostituito, quegli archivi non si aprono più con lei. Dai sempre anche un'altra chiave o una password per gli archivi importanti. ML-KEM-1024 + P-256 (post-quantum, livello alto); chi ti manda l'archivio deve avere Xipper 3.7 o successivo.": "この ID はこの Mac の Secure Enclave 内で作成され、外に出ることはありません。あなたを含め誰もコピーできません。公開鍵を使えば誰でもアーカイブを送れますが、開けるのはこの Mac だけです。Mac が故障したり、消去・交換されたりすると、それらのアーカイブはこの ID では開けなくなります。重要なアーカイブには必ず別の鍵かパスワードも指定してください。ML-KEM-1024 + P-256（耐量子、高レベル）。送信者には Xipper 3.7 以降が必要です。",
+  "Prova d'esistenza": "存在証明",
+  "Registro %lld": "記録 %lld",
+  "Registro": "記録",
+  "Valido": "有効",
+  "Non valido": "無効",
+  "Da rinnovare entro il %@": "%@ までに更新",
+  "Nessuna. Una marca temporale rinnovabile (RFC 4998), in un file accanto all'archivio, prova che esisteva già oggi, anche quando le firme e gli algoritmi di oggi non basteranno più.": "なし。アーカイブの隣のファイルに置く更新可能なタイムスタンプ(RFC 4998)は、今日の署名やアルゴリズムが通用しなくなっても、アーカイブが今日すでに存在していたことを証明します。",
+  "Marca ora": "今すぐタイムスタンプ",
+  "Chiede una marca temporale per l'archivio com'è adesso": "現在の状態のアーカイブにタイムスタンプを要求します",
+  "Rinnova": "更新",
+  "Aggiunge una marca su quelle già presenti, prima che scada il certificato dell'autorità": "機関の証明書が期限切れになる前に、既存のタイムスタンプの上に新しいものを追加します",
+  "Serve un'autorità di marcatura temporale: Impostazioni › Chiavi.": "タイムスタンプ機関が必要です:設定 › 鍵。",
+  "Esisteva il %@": "%@ に存在",
+  "copre fino alla versione %lld di %lld": "%2$lld 中のバージョン %1$lld まで"
  }
 }

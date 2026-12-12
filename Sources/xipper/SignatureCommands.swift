@@ -137,22 +137,88 @@ func describe(_ r: RevocationStatus) -> String {
     if flag("--parallel") && flag("--nested") { fail("--parallel or --nested, not both", code: 2) }
     let mode: DocumentSignatureMode = flag("--parallel") ? .parallel : flag("--nested") ? .nested : .new
     guard let identity = XizCertificateSigner.identity(named: name) else { fail("no signing certificate \"\(name)\" (see: xipper sig certificates)") }
-    var timestamp: TimestampSource?
-    if let t = value("--timestamp") {
-        guard let u = URL(string: t), u.scheme == "https" || u.scheme == "http" else { fail("invalid time-stamp URL \(t)", code: 2) }
-        var credentials: (user: String, password: String)?
-        if let user = value("--tsa-user") {
-            let pw = ProcessInfo.processInfo.environment["XIPPER_TSA_PASSWORD"] ?? getpass("Password for \(user) at \(u.host ?? t): ").map { String(cString: $0) }
-            guard let pw, !pw.isEmpty else { fail("no time-stamp password") }
-            credentials = (user, pw)
-        }
-        timestamp = .authority(u, credentials: credentials)
-    } else if value("--tsa-user") != nil { fail("--tsa-user needs --timestamp", code: 2) }
+    let timestamp = timestampOption()
     do {
         let signer = try XizCertificateSigner(identity: identity)
         let out = try Xipper.signDocument(url, output: value("-o", "--output").map { URL(fileURLWithPath: $0) }, mode: mode,
                                           signer: signer, timestamp: timestamp, overwrite: flag("--overwrite"))
         print(out.path)
         exit(0)
+    } catch { fail("\(error)") }
+}
+
+/// `--timestamp URL [--tsa-user USER]` (password from XIPPER_TSA_PASSWORD or asked).
+@MainActor func timestampOption() -> TimestampSource? {
+    guard let t = value("--timestamp") else {
+        if value("--tsa-user") != nil { fail("--tsa-user needs --timestamp", code: 2) }
+        return nil
+    }
+    guard let u = URL(string: t), u.scheme == "https" || u.scheme == "http" else { fail("invalid time-stamp URL \(t)", code: 2) }
+    var credentials: (user: String, password: String)?
+    if let user = value("--tsa-user") {
+        let pw = ProcessInfo.processInfo.environment["XIPPER_TSA_PASSWORD"] ?? getpass("Password for \(user) at \(u.host ?? t): ").map { String(cString: $0) }
+        guard let pw, !pw.isEmpty else { fail("no time-stamp password") }
+        credentials = (user, pw)
+    }
+    return .authority(u, credentials: credentials)
+}
+
+/// `xipper ers stamp | renew | verify FILE`: RFC 4998 evidence records in FILE.ers.
+@MainActor func evidenceCommand(_ action: String, _ file: URL) -> Never {
+    let iso = ISO8601DateFormatter()
+    func show(_ reports: [EvidenceReport]) -> Bool {
+        if flag("--json") {
+            let list: [[String: Any]] = reports.map { r in
+                var o: [String: Any] = ["valid": r.valid, "wholeFile": r.wholeFile, "fileSize": r.fileSize, "problems": r.problems,
+                                        "needsRenewal": r.needsRenewal()]
+                if let b = r.coveredBytes { o["coveredBytes"] = b }
+                if let s = r.coveredSegments { o["coveredSegments"] = s; o["segments"] = r.segmentCount ?? 0 }
+                if let d = r.since { o["since"] = iso.string(from: d) }
+                if let d = r.expires { o["renewBefore"] = iso.string(from: d) }
+                o["chains"] = r.chains.map { $0.map { s -> [String: Any] in
+                    var x: [String: Any] = ["time": iso.string(from: s.time), "authority": s.authority, "valid": s.valid, "trusted": s.trusted,
+                                            "digest": s.digest?.rawValue ?? "unknown"]
+                    if let e = s.expires { x["authorityExpires"] = iso.string(from: e) }
+                    return x
+                } }
+                return o
+            }
+            let data = try! JSONSerialization.data(withJSONObject: list, options: [.prettyPrinted, .sortedKeys])
+            print(String(decoding: data, as: UTF8.self))
+        } else {
+            for (i, r) in reports.enumerated() {
+                let what = r.coveredSegments.map { "segments 1–\($0) of \(r.segmentCount ?? $0)" } ?? (r.wholeFile ? "the whole file" : "nothing")
+                print("record \(i + 1): \(r.valid ? "valid" : "NOT VALID"), covers \(r.coveredBytes == nil ? "no state of the file" : what)")
+                if let d = r.since { print("  exists since \(iso.string(from: d))") }
+                for (c, chain) in r.chains.enumerated() {
+                    for s in chain {
+                        print("  chain \(c + 1) \(s.digest?.rawValue ?? "?"): \(iso.string(from: s.time))  \(s.authority)\(s.valid ? "" : "  (invalid)")\(s.trusted ? "" : "  (authority not trusted by this Mac)")")
+                    }
+                }
+                if let e = r.expires { print("  renew before \(iso.string(from: e))\(r.needsRenewal() ? "  ← due" : "")") }
+                for p in r.problems { print("  problem: \(p)") }
+            }
+        }
+        return reports.allSatisfy(\.valid)
+    }
+    do {
+        switch action {
+        case "stamp", "renew":
+            guard let source = timestampOption() else { fail("ers \(action) needs --timestamp URL", code: 2) }
+            var digest: EvidenceDigest?
+            if let d = value("--digest") {
+                guard let v = EvidenceDigest(rawValue: d.lowercased()) else { fail("--digest: sha256, sha384 or sha512", code: 2) }
+                digest = v
+            }
+            if action == "stamp" {
+                _ = show([try Xipper.stampEvidence(file, timestamp: source, digest: digest ?? .sha256)])
+            } else {
+                _ = show(try Xipper.renewEvidence(file, timestamp: source, digest: digest))
+            }
+            print(Xipper.evidencePath(for: file).path)
+            exit(0)
+        default:
+            exit(show(try Xipper.verifyEvidence(file)) ? 0 : 1)
+        }
     } catch { fail("\(error)") }
 }

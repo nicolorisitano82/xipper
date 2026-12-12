@@ -560,6 +560,9 @@ public struct XizTimestamp: Sendable {
     public var certificate: [UInt8] = []
     /// The other certificates carried in the token (issuers), DER.
     public var issuers: [[UInt8]] = []
+    /// The imprint's hash algorithm (OID content bytes), and the imprint itself.
+    var imprintAlgorithm: [UInt8] = []
+    var imprint: [UInt8] = []
 }
 
 enum Base64URL {
@@ -1341,10 +1344,12 @@ enum XizSignature {
 // MARK: - RFC 3161 time-stamps
 
 enum RFC3161 {
-    /// TimeStampReq for a SHA-256 imprint (with a nonce and certReq), DER.
+    /// TimeStampReq (with a nonce and certReq), DER. The imprint's length says its hash: 32 bytes
+    /// SHA-256, 48 SHA-384, 64 SHA-512 (evidence records renew with a longer hash).
     static func requestDER(imprint: [UInt8], nonce: [UInt8]) -> [UInt8] {
-        let sha256 = DER.seq(DER.oid([2, 16, 840, 1, 101, 3, 4, 2, 1]) + [0x05, 0x00])
-        let messageImprint = DER.seq(sha256 + DER.tlv(0x04, imprint))
+        let arc: UInt = imprint.count == 64 ? 3 : imprint.count == 48 ? 2 : 1
+        let algorithm = DER.seq(DER.oid([2, 16, 840, 1, 101, 3, 4, 2, arc]) + [0x05, 0x00])
+        let messageImprint = DER.seq(algorithm + DER.tlv(0x04, imprint))
         return DER.seq(DER.integer([1]) + messageImprint + DER.integer(nonce) + [0x01, 0x01, 0xFF])
     }
 
@@ -1453,6 +1458,7 @@ enum RFC3161 {
         guard info.count >= 5 else { throw fail("TSTInfo") }
         let mi = try DER.children(of: info[2])
         let hashed = mi.count == 2 ? mi[1].content : []
+        let imprintAlgorithm = mi.count == 2 ? ((try? DER.children(of: mi[0]))?.first?.content ?? []) : []
         let time = DER.generalizedTime(info[4].content) ?? Date(timeIntervalSince1970: 0)
         var authority = ""
         var trusted = false
@@ -1465,6 +1471,8 @@ enum RFC3161 {
         }
         var t = XizTimestamp(time: time, authority: authority,
                              valid: signatureOK && signedDigest == contentDigest && hashed == imprint, trusted: trusted)
+        t.imprintAlgorithm = imprintAlgorithm
+        t.imprint = hashed
         if let certificate {
             t.certificate = Array(SecCertificateCopyData(certificate) as Data)
             t.issuers = (certs ?? []).filter { $0.tag == 0x30 && $0.raw != t.certificate }.map(\.raw)

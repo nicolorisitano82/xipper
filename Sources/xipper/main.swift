@@ -66,6 +66,12 @@ usage: xipper <command> [options]
   scrub   [--repair] <archive.xiz>   check every byte against the archive's recovery record; with
                          --repair, rebuild the damaged bytes in place (no password needed)
   recovery add [--redundancy N] | remove | info <archive.xiz>   the recovery record (N percent, default 10)
+  ers stamp --timestamp URL [--tsa-user USER] [--digest sha256|sha384|sha512] <file>
+                         proof that the file exists now, renewable (RFC 4998 evidence record in FILE.ers);
+                         for an XIZ archive, later appends keep the old record valid
+  ers renew --timestamp URL [--digest …] <file>   renew every record: a new stamp before the authority's
+                         certificate expires, or a new chain with a stronger hash (--digest)
+  ers verify [--json] <file>   what each record covers, since when, until when to renew
   repair  <archive.xiz>  same as scrub --repair
   repair  [-o FILE] [-p | --password-stdin] <archive.zip>   rebuild a damaged ZIP without recovery data:
                          the directory is rebuilt from the local headers, entries are copied without
@@ -177,7 +183,7 @@ let valueOptions: Set<String> = command == "bgzip"
     : ["-f", "--format", "-l", "--level", "-m", "--method", "-d", "--dest", "-j", "--threads", "--overwrite", "-a", "--algorithm", "-c", "--check",
        "--solid", "-v", "--volume", "--at", "--redundancy", "--delete", "--rename", "--add", "--mkdir",
        "--recovery", "--access", "--identity", "--sign", "--signer", "--timestamp", "--aea-pem", "-o", "--output", "--keychain", "--to",
-       "--names-encoding", "--version", "--country", "--certificate", "--tsa-user", "--words", "--lang", "--factor", "--kdf"]
+       "--names-encoding", "--version", "--country", "--certificate", "--tsa-user", "--words", "--lang", "--factor", "--kdf", "--digest"]
 do {
     var i = 0
     while i < args.count {
@@ -657,6 +663,12 @@ case "recovery":
             print(describe(info))
         }
     }
+
+case "ers":
+    guard positional.count == 2, ["stamp", "renew", "verify"].contains(positional[0]) else {
+        fail("ers needs stamp, renew or verify and a file", code: 2)
+    }
+    evidenceCommand(positional[0], URL(fileURLWithPath: positional[1]))
 
 case "repair" where positional.first.map({ $0.lowercased().hasSuffix(".xiz") }) ?? false:
     guard positional.count == 1 else { fail("repair needs one archive", code: 2) }

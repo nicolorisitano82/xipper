@@ -1105,6 +1105,20 @@
   "Nel Secure Enclave, livello alto (non copiabile, Xipper 3.7)…": "In der Secure Enclave, hohe Stufe (nicht kopierbar, Xipper 3.7)…",
   "Identità nel Secure Enclave": "Identität in der Secure Enclave",
   "%@ (questo Mac)": "%@ (dieser Mac)",
-  "L'identità nasce nel Secure Enclave di questo Mac e non ne esce mai: nessuno può copiarla, nemmeno tu. Chiunque può mandarti archivi con la sua chiave pubblica, ma solo questo Mac li apre: se il Mac si rompe, viene inizializzato o sostituito, quegli archivi non si aprono più con lei. Dai sempre anche un'altra chiave o una password per gli archivi importanti. ML-KEM-1024 + P-256 (post-quantum, livello alto); chi ti manda l'archivio deve avere Xipper 3.7 o successivo.": "Die Identität entsteht in der Secure Enclave dieses Macs und verlässt sie nie: Niemand kann sie kopieren, auch du nicht. Jeder kann dir mit ihrem öffentlichen Schlüssel Archive schicken, aber nur dieser Mac öffnet sie: Geht der Mac kaputt, wird er gelöscht oder ersetzt, öffnen sich diese Archive mit ihr nicht mehr. Gib für wichtige Archive immer auch einen anderen Schlüssel oder ein Passwort an. ML-KEM-1024 + P-256 (Post-Quanten, hohe Stufe); wer dir das Archiv schickt, braucht Xipper 3.7 oder neuer."
+  "L'identità nasce nel Secure Enclave di questo Mac e non ne esce mai: nessuno può copiarla, nemmeno tu. Chiunque può mandarti archivi con la sua chiave pubblica, ma solo questo Mac li apre: se il Mac si rompe, viene inizializzato o sostituito, quegli archivi non si aprono più con lei. Dai sempre anche un'altra chiave o una password per gli archivi importanti. ML-KEM-1024 + P-256 (post-quantum, livello alto); chi ti manda l'archivio deve avere Xipper 3.7 o successivo.": "Die Identität entsteht in der Secure Enclave dieses Macs und verlässt sie nie: Niemand kann sie kopieren, auch du nicht. Jeder kann dir mit ihrem öffentlichen Schlüssel Archive schicken, aber nur dieser Mac öffnet sie: Geht der Mac kaputt, wird er gelöscht oder ersetzt, öffnen sich diese Archive mit ihr nicht mehr. Gib für wichtige Archive immer auch einen anderen Schlüssel oder ein Passwort an. ML-KEM-1024 + P-256 (Post-Quanten, hohe Stufe); wer dir das Archiv schickt, braucht Xipper 3.7 oder neuer.",
+  "Prova d'esistenza": "Existenznachweis",
+  "Registro %lld": "Nachweis %lld",
+  "Registro": "Nachweis",
+  "Valido": "Gültig",
+  "Non valido": "Ungültig",
+  "Da rinnovare entro il %@": "Erneuern bis %@",
+  "Nessuna. Una marca temporale rinnovabile (RFC 4998), in un file accanto all'archivio, prova che esisteva già oggi, anche quando le firme e gli algoritmi di oggi non basteranno più.": "Keiner. Ein erneuerbarer Zeitstempel (RFC 4998) in einer Datei neben dem Archiv beweist, dass es heute schon existierte, auch wenn die heutigen Signaturen und Algorithmen nicht mehr genügen.",
+  "Marca ora": "Jetzt stempeln",
+  "Chiede una marca temporale per l'archivio com'è adesso": "Fordert einen Zeitstempel für das Archiv in seinem jetzigen Zustand an",
+  "Rinnova": "Erneuern",
+  "Aggiunge una marca su quelle già presenti, prima che scada il certificato dell'autorità": "Fügt über den vorhandenen einen neuen Zeitstempel hinzu, bevor das Zertifikat der Stelle abläuft",
+  "Serve un'autorità di marcatura temporale: Impostazioni › Chiavi.": "Eine Zeitstempelstelle ist nötig: Einstellungen › Schlüssel.",
+  "Esisteva il %@": "Existierte am %@",
+  "copre fino alla versione %lld di %lld": "deckt bis Version %lld von %lld ab"
  }
 }

@@ -1006,6 +1006,20 @@
   "Nel Secure Enclave, livello alto (non copiabile, Xipper 3.7)…": "在安全隔区中，高级别（无法拷贝，Xipper 3.7）…",
   "Identità nel Secure Enclave": "安全隔区中的身份",
   "%@ (questo Mac)": "%@（此 Mac）",
-  "L'identità nasce nel Secure Enclave di questo Mac e non ne esce mai: nessuno può copiarla, nemmeno tu. Chiunque può mandarti archivi con la sua chiave pubblica, ma solo questo Mac li apre: se il Mac si rompe, viene inizializzato o sostituito, quegli archivi non si aprono più con lei. Dai sempre anche un'altra chiave o una password per gli archivi importanti. ML-KEM-1024 + P-256 (post-quantum, livello alto); chi ti manda l'archivio deve avere Xipper 3.7 o successivo.": "该身份在此 Mac 的安全隔区中生成，永不离开：任何人都无法拷贝，包括你自己。任何人都可以用它的公钥给你发送归档，但只有这台 Mac 能打开：如果 Mac 损坏、被抹掉或更换，这些归档将无法再用它打开。重要的归档请务必同时提供另一个密钥或密码。ML-KEM-1024 + P-256（抗量子，高级别）；发送者需要 Xipper 3.7 或更高版本。"
+  "L'identità nasce nel Secure Enclave di questo Mac e non ne esce mai: nessuno può copiarla, nemmeno tu. Chiunque può mandarti archivi con la sua chiave pubblica, ma solo questo Mac li apre: se il Mac si rompe, viene inizializzato o sostituito, quegli archivi non si aprono più con lei. Dai sempre anche un'altra chiave o una password per gli archivi importanti. ML-KEM-1024 + P-256 (post-quantum, livello alto); chi ti manda l'archivio deve avere Xipper 3.7 o successivo.": "该身份在此 Mac 的安全隔区中生成，永不离开：任何人都无法拷贝，包括你自己。任何人都可以用它的公钥给你发送归档，但只有这台 Mac 能打开：如果 Mac 损坏、被抹掉或更换，这些归档将无法再用它打开。重要的归档请务必同时提供另一个密钥或密码。ML-KEM-1024 + P-256（抗量子，高级别）；发送者需要 Xipper 3.7 或更高版本。",
+  "Prova d'esistenza": "存在证明",
+  "Registro %lld": "记录 %lld",
+  "Registro": "记录",
+  "Valido": "有效",
+  "Non valido": "无效",
+  "Da rinnovare entro il %@": "请在 %@ 前续期",
+  "Nessuna. Una marca temporale rinnovabile (RFC 4998), in un file accanto all'archivio, prova che esisteva già oggi, anche quando le firme e gli algoritmi di oggi non basteranno più.": "无。存放在归档旁边文件中的可续期时间戳(RFC 4998)可以证明归档今天就已存在,即使今天的签名和算法将来不再可靠。",
+  "Marca ora": "立即加盖时间戳",
+  "Chiede una marca temporale per l'archivio com'è adesso": "为归档的当前状态申请时间戳",
+  "Rinnova": "续期",
+  "Aggiunge una marca su quelle già presenti, prima che scada il certificato dell'autorità": "在机构证书过期之前,在现有时间戳之上再加盖一个",
+  "Serve un'autorità di marcatura temporale: Impostazioni › Chiavi.": "需要一个时间戳机构:设置 › 密钥。",
+  "Esisteva il %@": "%@ 已存在",
+  "copre fino alla versione %lld di %lld": "涵盖到第 %1$lld 个版本(共 %2$lld 个)"
  }
 }

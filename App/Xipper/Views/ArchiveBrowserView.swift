@@ -1072,6 +1072,7 @@ private struct ArchiveInspector: View {
                                                        : "File .par2 accanto all'archivio: servono a ripararlo se si danneggia")
                     }
                 }
+                EvidenceSection(url: model.url)
                 if let a = model.alignment {
                     Section("Allineamenti") {
                         LabeledContent("Sequenze di riferimento", value: "\(a.references.count)")

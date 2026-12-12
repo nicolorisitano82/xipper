@@ -190,6 +190,17 @@ xipper erase archive.xiz path/in/archive...      # archives created with "erasab
 - `--signing --secure-enclave --level 5`: the same at the high level (P-256 + ML-DSA-87, `xizsigc1…`, Xipper 3.7+);
 - `--secure-enclave`: an identity in this Mac's Secure Enclave (ML-KEM-1024 + P-256, `xizkem1…`, Xipper 3.7+): anyone encrypts to it, only this Mac opens.
 
+Renewable proof of existence (RFC 4998 evidence records in `FILE.ers`, for any file):
+
+```bash
+xipper ers stamp --timestamp URL archive.xiz      # the archive as it is now
+xipper ers renew --timestamp URL archive.xiz      # before the authority's certificate expires
+xipper ers renew --timestamp URL --digest sha512 archive.xiz   # a new chain with a stronger hash
+xipper ers verify [--json] archive.xiz            # what each record covers, since when, renew before; exit 1 if not valid
+```
+
+Authorities that want an account: `--tsa-user USER` (password from `XIPPER_TSA_PASSWORD`, or asked).
+
 Related options of `create`: `--require-pq` refuses classic X25519 keys; `--certificate NAME --sign KEY` signs with a certificate and a post-quantum key together (a composite signature). `xipper info ARCHIVE [--json]` shows the post-quantum status.
 
 ## Passwords and key files

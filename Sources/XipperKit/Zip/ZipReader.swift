@@ -56,7 +56,7 @@ final class ZipArchive: @unchecked Sendable {
         // The record whose comment reaches exactly the end of the file. Two such records (one hidden
         // in the other's comment) make the archive mean different things to different readers:
         // refused. Without an exact one (bytes appended after the archive), the last plausible one.
-        var exact: [Int] = [], loose = -1
+        var exact: [Int] = [], loose = -1, truncated = -1
         tail.withUnsafeBytes { t in
             var i = tailLen - 22
             while i >= 0 {
@@ -64,6 +64,7 @@ final class ZipArchive: @unchecked Sendable {
                     let commentLen = Int(t.loadUnaligned(fromByteOffset: i + 20, as: UInt16.self).littleEndian)
                     if i + 22 + commentLen == tailLen { exact.append(i) }
                     if i + 22 + commentLen <= tailLen && loose < 0 { loose = i }
+                    if i + 22 + commentLen > tailLen && truncated < 0 { truncated = i }
                 }
                 i -= 1
             }
@@ -71,16 +72,25 @@ final class ZipArchive: @unchecked Sendable {
         if exact.count > 1 { throw XipperError.corrupt("ambiguous ZIP: several end of central directory records") }
         let eocd = exact.first ?? loose
         if eocd < 0 { throw XipperError.corrupt("end of central directory not found (not a ZIP, or truncated)") }
+        // A later record whose comment runs past the end of the file: readers that scan backwards
+        // and tolerate a truncated comment take that one instead (ZipDiff C2).
+        if truncated > eocd {
+            throw XipperError.corrupt("ambiguous ZIP: an end of central directory record with a truncated comment follows the real one")
+        }
 
         var entryCount: Int64 = 0, cdSize: Int64 = 0, cdOffset: Int64 = 0
         var eocdAbs = tailStart + Int64(eocd)
         var raw = (count: UInt16(0), size: UInt32(0), offset: UInt32(0))
         try tail.withUnsafeBytes { t in
             var r = ByteReader(t, at: eocd + 4)
-            _ = try r.u16()  // this disk
+            let thisDisk = try r.u16()
             let cdDisk = try r.u16()
-            _ = try r.u16()
+            let onDisk = try r.u16()
             raw = (try r.u16(), try r.u32(), try r.u32())
+            // One disk: the entries on this disk are all the entries (ZipDiff C3).
+            if thisDisk == 0 && cdDisk == 0 && onDisk != raw.count {
+                throw XipperError.corrupt("ambiguous ZIP: the end record gives two different entry counts")
+            }
             entryCount = Int64(raw.count)
             cdSize = Int64(raw.size)
             cdOffset = Int64(raw.offset)
@@ -98,8 +108,14 @@ final class ZipArchive: @unchecked Sendable {
                 let expected = eocdAbs - 20 - 56
                 let at = (z64Offset >= 0 && z64Offset + 56 <= size) ? z64Offset : expected
                 var rec = try reader.read(at: at, count: 56)
-                if rec.withUnsafeBytes({ $0.loadUnaligned(as: UInt32.self).littleEndian }) != Zip.zip64EndSignature, expected >= 0 {
+                let isRecord = { (d: [UInt8]) in d.withUnsafeBytes { $0.loadUnaligned(as: UInt32.self).littleEndian } == Zip.zip64EndSignature }
+                if !isRecord(rec), expected >= 0 {
                     rec = try reader.read(at: expected, count: 56)
+                } else if at != expected, expected >= 0, case let other = try reader.read(at: expected, count: 56), isRecord(other),
+                          other[24...] != rec[24...] {
+                    // The locator and the place right before it hold two different records:
+                    // readers that search for the signature take the other one (ZipDiff C5).
+                    throw XipperError.corrupt("ambiguous ZIP: two different ZIP64 end records")
                 }
                 try rec.withUnsafeBytes { t in
                     var r = ByteReader(t)
@@ -130,6 +146,16 @@ final class ZipArchive: @unchecked Sendable {
         let shift = actualStart - cdOffset
         bias = shift
         if actualStart < 0 { throw XipperError.corrupt("central directory larger than archive") }
+        // Readers that follow the offset and readers that follow the size must find the same central
+        // directory (ZipDiff C4). Data prepended to the archive (self-extractors) moves both by the
+        // same amount: tolerated, unless another central directory sits where the offset points.
+        if shift < 0 {
+            throw XipperError.corrupt("ambiguous ZIP: the central directory offset and size disagree")
+        }
+        if shift > 0, cdOffset + 4 <= size,
+           try reader.read(at: cdOffset, count: 4).withUnsafeBytes({ $0.loadUnaligned(as: UInt32.self).littleEndian }) == Zip.centralSignature {
+            throw XipperError.corrupt("ambiguous ZIP: the central directory offset points to another central directory")
+        }
         if cdSize > 2 << 30 { throw XipperError.limitExceeded("central directory over 2 GiB") }
         centralStart = actualStart
 
@@ -211,10 +237,17 @@ final class ZipArchive: @unchecked Sendable {
         var unicodeName: String?
         var encryption: EntryEncryption = flags & Zip.Flag.encrypted != 0 ? .zipCrypto : .none
         var x = ByteReader(extra)
+        var seenFields = Set<UInt16>()
+        var hasAES = false
+        var invalidUnicodeName: String?
         while x.remaining >= 4 {
             let id = try x.u16(), len = Int(try x.u16())
             guard len <= x.remaining else { break }  // tolerate sloppy padding
             var f = ByteReader(try x.bytes(len))
+            // Readers take the first or the last of two fields of the same kind (ZipDiff A2, A3).
+            if [Zip.Extra.zip64, Zip.Extra.unicodePath, Zip.Extra.aes].contains(id), !seenFields.insert(id).inserted {
+                throw XipperError.corrupt("ambiguous ZIP: an entry has two extra fields of type 0x\(String(id, radix: 16))")
+            }
             switch id {
             case Zip.Extra.zip64:
                 if usize == 0xFFFF_FFFF, f.remaining >= 8 { usize = Int64(bitPattern: try f.u64()) }
@@ -224,10 +257,15 @@ final class ZipArchive: @unchecked Sendable {
             case Zip.Extra.extendedTimestamp:
                 if f.remaining >= 5, try f.u8() & 1 != 0 { mtime = Date(timeIntervalSince1970: Double(try f.u32())) }
             case Zip.Extra.unicodePath:
-                if f.remaining > 5, try f.u8() == 1 {
+                if f.remaining > 5 {
+                    let version = try f.u8()
                     let nameCRC = try f.u32()
                     let utf = Array(try f.bytes(f.remaining))
-                    if nameCRC == CRC32.checksum(rawName) { unicodeName = String(bytes: utf, encoding: .utf8) }
+                    if version == 1 && nameCRC == CRC32.checksum(rawName) {
+                        unicodeName = String(bytes: utf, encoding: .utf8)
+                    } else {
+                        invalidUnicodeName = String(bytes: utf, encoding: .utf8) ?? ""
+                    }
                 }
             case Zip.Extra.aes:
                 if f.remaining >= 7 {
@@ -236,12 +274,18 @@ final class ZipArchive: @unchecked Sendable {
                     let strength = try f.u8()
                     let actual = try f.u16()
                     encryption = .aes(strength: strength, vendorVersion: version, actualMethod: actual)
+                    hasAES = true
                 }
             default:
                 break
             }
         }
         if flags & Zip.Flag.strongEncryption != 0 { encryption = .zipCrypto }  // reported as unsupported on read
+        // WinZip AES needs method 99 and the encryption flag; otherwise readers that ignore the
+        // field read the bytes as they are (ZipDiff A5).
+        if hasAES && (method != Zip.Method.aes.rawValue || flags & Zip.Flag.encrypted == 0) {
+            throw XipperError.corrupt("ambiguous ZIP: a WinZip AES field on an entry that is not marked as AES-encrypted")
+        }
 
         if rawName.contains(0) { throw XipperError.corrupt("ambiguous ZIP: a name contains a NUL byte") }
         let plainName = decodeName(rawName, utf8Flag: flags & Zip.Flag.utf8 != 0, legacy: legacy)
@@ -249,6 +293,13 @@ final class ZipArchive: @unchecked Sendable {
         // give the entry two names, depending on the reader.
         if flags & Zip.Flag.utf8 != 0, let unicodeName, unicodeName != plainName {
             throw XipperError.corrupt("ambiguous ZIP: \(plainName) also has a different Unicode name")
+        }
+        // An invalid Unicode name (version or CRC) is ignored here and by Info-ZIP, used by other
+        // readers: two names, unless it says what the name already says (ZipDiff A3). Some
+        // writers get the CRC wrong on names that are the same in the code page.
+        if unicodeName == nil, let u = invalidUnicodeName,
+           u.precomposedStringWithCanonicalMapping != plainName.precomposedStringWithCanonicalMapping {
+            throw XipperError.corrupt("ambiguous ZIP: an entry has an invalid Unicode name that differs from its name")
         }
         var name = unicodeName ?? plainName
         let host = UInt8(madeBy >> 8)
@@ -260,6 +311,11 @@ final class ZipArchive: @unchecked Sendable {
         default: if name.hasSuffix("/") || (unixMode == 0 && external & 0x10 != 0) { kind = .directory }
         }
         if name.hasSuffix("/") { kind = .directory }
+        // A folder with content: readers that look only at the name or only at the attributes
+        // disagree on whether it is a folder or a file (ZipDiff A4).
+        if kind == .directory && usize > 0 {
+            throw XipperError.corrupt("ambiguous ZIP: \(name) is a folder with \(usize) bytes of content")
+        }
         if host == Zip.Host.msdos.rawValue || host == Zip.Host.ntfs.rawValue || host == Zip.Host.vfat.rawValue {
             name = name.replacingOccurrences(of: "\\", with: "/")
         }
@@ -310,12 +366,21 @@ final class ZipArchive: @unchecked Sendable {
     private func checkNames() throws {
         var seen: [String: ArchiveEntry.Kind] = [:]
         for r in records {
-            let key = r.entry.path.precomposedStringWithCanonicalMapping
+            let key = Self.canonicalPath(r.entry.path)
             if let k = seen[key], k != .directory || r.entry.kind != .directory {
                 throw XipperError.corrupt("ambiguous ZIP: two entries named \(r.entry.path)")
             }
             seen[key] = r.entry.kind
         }
+    }
+
+    /// The path as extraction lays it out, for spotting duplicates: NFC, "\\" as a separator (as on
+    /// Windows), without empty and "." components or a drive prefix. "content.xml",
+    /// "./content.xml" and "a//b" vs "a/b" are the same file to most readers (ZipDiff B3).
+    static func canonicalPath(_ path: String) -> String {
+        var s = path.precomposedStringWithCanonicalMapping.replacingOccurrences(of: "\\", with: "/")
+        if s.count >= 2, s.dropFirst().first == ":", s.first!.isLetter { s.removeFirst(2) }
+        return s.split(separator: "/", omittingEmptySubsequences: true).filter { $0 != "." }.joined(separator: "/")
     }
 
     /// Absolute offset of an entry's data, read from its local header. The local header must
@@ -333,26 +398,86 @@ final class ZipArchive: @unchecked Sendable {
         let path = rec.entry.path
         if sig != Zip.localSignature { throw XipperError.corrupt("bad local header for \(path)") }
         func differs(_ what: String) -> XipperError { .corrupt("ambiguous ZIP: local header and central directory disagree on the \(what) of \(path)") }
+        let extra = e > 0 ? try reader.read(at: rec.localHeaderOffset + 30 + n, count: Int(e)) : []
+        func sameName(_ u: String) -> Bool {
+            let u = u.precomposedStringWithCanonicalMapping
+            return u == path.precomposedStringWithCanonicalMapping || u == (path + "/").precomposedStringWithCanonicalMapping
+        }
         if n != Int64(rec.rawName.count) || !h[30...].elementsEqual(rec.rawName) {
             // Tolerated: a legacy name spelled differently, when the local header's own Unicode
             // name (Info-ZIP 0x7075) is the central directory's name: every reader that knows
             // the field sees the same file.
-            let extra = try reader.read(at: rec.localHeaderOffset + 30 + n, count: Int(e))
             guard let unicode = Self.unicodePath(in: extra),
-                  unicode.precomposedStringWithCanonicalMapping == rec.entry.path.precomposedStringWithCanonicalMapping
-                  || unicode.precomposedStringWithCanonicalMapping == (rec.entry.path + "/").precomposedStringWithCanonicalMapping
+                  sameName(unicode)
             else { throw differs("name") }
+        } else if let unicode = Self.unicodePath(in: extra, checkingCRCOf: rec.rawName), !sameName(unicode) {
+            // The same raw name, but the local header's Unicode name says another (ZipDiff A3).
+            throw differs("name")
         }
         if method != rec.method { throw differs("method") }
         if (flags ^ rec.flags) & Zip.Flag.encrypted != 0 { throw differs("encryption") }
-        if flags & Zip.Flag.dataDescriptor == 0 {
-            if crc != rec.crc { throw differs("CRC") }
-            if csize != 0xFFFF_FFFF && Int64(csize) != rec.compressedSize { throw differs("compressed size") }
-            if usize != 0xFFFF_FFFF && Int64(usize) != rec.uncompressedSize { throw differs("size") }
+        // ZIP64 sizes of the local header (ZipDiff A2): only the 0xFFFFFFFF fields are in it.
+        var lc = Int64(csize), lu = Int64(usize)
+        if csize == 0xFFFF_FFFF || usize == 0xFFFF_FFFF, let z = Self.extraField(Zip.Extra.zip64, in: extra) {
+            func u64(_ i: Int) -> Int64? { i + 8 <= z.count ? Int64(bitPattern: (0..<8).reduce(UInt64(0)) { $0 | UInt64(z[i + $1]) << (8 * UInt64($1)) }) : nil }
+            var i = 0
+            if usize == 0xFFFF_FFFF, let v = u64(i) { lu = v; i += 8 }
+            if csize == 0xFFFF_FFFF, let v = u64(i) { lc = v }
         }
         let start = rec.localHeaderOffset + 30 + n + e
         if start + rec.compressedSize > centralStart { throw XipperError.corrupt("entry \(path) is truncated") }
+        if flags & Zip.Flag.dataDescriptor == 0 {
+            if crc != rec.crc { throw differs("CRC") }
+            if lc != 0xFFFF_FFFF && lc != rec.compressedSize { throw differs("compressed size") }
+            if lu != 0xFFFF_FFFF && lu != rec.uncompressedSize { throw differs("size") }
+        } else {
+            // With a data descriptor the local header may leave the fields at zero, but values it
+            // does give must agree, and so must the descriptor after the data (ZipDiff A2).
+            if crc != 0 && crc != rec.crc { throw differs("CRC") }
+            if lc != 0 && lc != 0xFFFF_FFFF && lc != rec.compressedSize { throw differs("compressed size") }
+            if lu != 0 && lu != 0xFFFF_FFFF && lu != rec.uncompressedSize { throw differs("size") }
+            let at = start + rec.compressedSize
+            let d = try reader.read(at: at, count: Int(min(24, centralStart - at)))
+            // Some writers set the flag and write no descriptor: the next header follows the data.
+            let next = d.count >= 4 ? UInt32(d[0]) | UInt32(d[1]) << 8 | UInt32(d[2]) << 16 | UInt32(d[3]) << 24 : 0
+            let absent = d.count < 12 || next == Zip.localSignature || next == Zip.centralSignature
+            if !absent && !Self.descriptorMatches(d, rec) { throw differs("data descriptor") }
+        }
         return start
+    }
+
+    /// The data descriptor after an entry's data: optional signature, CRC, then both sizes on 4
+    /// bytes, or on 8 in ZIP64; either width is accepted.
+    static func descriptorMatches(_ d: [UInt8], _ rec: ZipEntryRecord) -> Bool {
+        func u32(_ i: Int) -> UInt64? { i + 4 <= d.count ? UInt64(d[i]) | UInt64(d[i + 1]) << 8 | UInt64(d[i + 2]) << 16 | UInt64(d[i + 3]) << 24 : nil }
+        func u64(_ i: Int) -> UInt64? { guard let lo = u32(i), let hi = u32(i + 4) else { return nil }; return lo | hi << 32 }
+        let cs = UInt64(bitPattern: rec.compressedSize), us = UInt64(bitPattern: rec.uncompressedSize)
+        for skip in (u32(0) == 0x0807_4B50 ? [4, 0] : [0]) {
+            guard u32(skip) == UInt64(rec.crc) else { continue }
+            if u32(skip + 4) == cs && u32(skip + 8) == us { return true }
+            if u64(skip + 4) == cs && u64(skip + 12) == us { return true }
+        }
+        return false
+    }
+
+    /// The body of an extra field, if present.
+    static func extraField(_ id: UInt16, in extra: [UInt8]) -> [UInt8]? {
+        var i = 0
+        while i + 4 <= extra.count {
+            let fid = UInt16(extra[i]) | UInt16(extra[i + 1]) << 8
+            let len = Int(UInt16(extra[i + 2]) | UInt16(extra[i + 3]) << 8)
+            guard i + 4 + len <= extra.count else { return nil }
+            if fid == id { return Array(extra[(i + 4)..<(i + 4 + len)]) }
+            i += 4 + len
+        }
+        return nil
+    }
+
+    /// A valid Info-ZIP Unicode Path field (version 1, CRC of `raw`).
+    static func unicodePath(in extra: [UInt8], checkingCRCOf raw: [UInt8]) -> String? {
+        guard let f = extraField(Zip.Extra.unicodePath, in: extra), f.count > 5, f[0] == 1 else { return nil }
+        let crc = UInt32(f[1]) | UInt32(f[2]) << 8 | UInt32(f[3]) << 16 | UInt32(f[4]) << 24
+        return crc == CRC32.checksum(raw) ? String(bytes: f[5...], encoding: .utf8) : nil
     }
 
     /// The UTF-8 name of an Info-ZIP Unicode Path field (0x7075), without checking its CRC.
@@ -375,15 +500,35 @@ final class ZipArchive: @unchecked Sendable {
     /// so it runs when testing, not when opening.
     func concealedEntries() throws -> Int64? {
         let sorted = records.sorted { $0.localHeaderOffset < $1.localHeaderOffset }
+        // Before the first entry too, unless data was prepended (a self-extractor's program).
+        if bias == 0, let first = sorted.first, first.localHeaderOffset >= 30,
+           let at = try find(Zip.localSignature, from: 0, to: first.localHeaderOffset) { return at }
         for (i, r) in sorted.enumerated() {
-            let gapStart = try dataOffset(r) + r.compressedSize
+            let dataStart = try dataOffset(r)
+            let gapStart = dataStart + r.compressedSize
+            // Stored with a data descriptor: a streaming reader does not know the size and ends the
+            // data at the first descriptor signature (ZipDiff C1).
+            if r.flags & Zip.Flag.dataDescriptor != 0 && r.method == Zip.Method.store.rawValue && r.compressedSize >= 4,
+               try find(0x0807_4B50, from: dataStart, to: gapStart) != nil {
+                throw XipperError.corrupt("ambiguous ZIP: the data of \(r.entry.path) contains a data descriptor signature")
+            }
             let gapEnd = i + 1 < sorted.count ? sorted[i + 1].localHeaderOffset : centralStart
             guard gapEnd - gapStart >= 30 else { continue }  // room for a data descriptor only
-            let gap = try reader.read(at: gapStart, count: Int(min(gapEnd - gapStart, 1 << 20)))
-            let found = gap.withUnsafeBytes { b in
-                (0...(b.count - 4)).first { b.loadUnaligned(fromByteOffset: $0, as: UInt32.self).littleEndian == Zip.localSignature }
-            }
-            if let found { return gapStart + Int64(found) }
+            if let at = try find(Zip.localSignature, from: gapStart, to: gapEnd) { return at }
+        }
+        return nil
+    }
+
+    /// The first offset in `from..<to` where the 4-byte `signature` starts.
+    private func find(_ signature: UInt32, from: Int64, to: Int64) throws -> Int64? {
+        let piece: Int64 = 1 << 20
+        var pos = from
+        while to - pos >= 4 {
+            let n = Int(min(piece + 3, to - pos))
+            let b = try reader.read(at: pos, count: n)
+            let hit = b.withUnsafeBytes { p in (0...(n - 4)).first { p.loadUnaligned(fromByteOffset: $0, as: UInt32.self).littleEndian == signature } }
+            if let hit { return pos + Int64(hit) }
+            pos += piece
         }
         return nil
     }

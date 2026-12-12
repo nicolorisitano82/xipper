@@ -1362,3 +1362,27 @@ signature  count × (u32 length (≤ 65536), signature bytes), in the key's orde
     + base64url(u16 length (big-endian) ‖ P-256 blob ‖ ML-DSA-87 blob), as §23 with the second blob
     ML-DSA-87's; useless on any other Mac. `xipper keygen --signing --secure-enclave --level 5`.
   - The writer marks the archive 1.15 for any algorithm-6 record, as for the software composite key.
+
+## 27. Evidence records next to the archive (informative, Xipper 3.8)
+
+Not part of the format: readers ignore it. A file `name.xiz.ers` next to an archive holds one or more
+DER `EvidenceRecord`s (RFC 4998, version 1) back to back, each a renewable proof that the archive
+existed at a time (§13.5 time-stamps prove it only while the authority's certificate is valid and
+its algorithms hold).
+
+- **Data object:** the first *L* bytes of the file, where *L* is the end of a segment's footer
+  (§11): the archive as it was after that segment. A record made before an append keeps verifying,
+  and says which versions it covers. For any other file, the whole file.
+- **Initial archive time-stamp:** an RFC 3161 token over H(data), no reduced hash tree, no
+  `digestAlgorithm` (the token's imprint algorithm is the chain's).
+- **Time-stamp renewal** (same hash): a token over the hashes of the DER `timeStamp` of every
+  archive time-stamp of the last chain (one: its hash; more: H of the sorted hashes, with a reduced
+  hash tree holding them and `digestAlgorithm` set), appended to the last chain.
+- **Hash-tree renewal** (a new hash H'): a token over H'(H'(data) ‖ H'(DER of the whole
+  `ArchiveTimeStampSequence`)), as a new chain.
+- Where RFC 4998 leaves the bytes open these choices follow Bouncy Castle (`org.bouncycastle.tsp.ers`):
+  tree nodes hash their children sorted as unsigned bytes, the shorter first.
+- **Verification:** the first time-stamp covers H(data) for some *L*; each later time-stamp of a chain
+  covers the hash of the previous one's DER `timeStamp`; the first of each later chain covers the
+  binding above; every authority certificate was valid at the time of the next time-stamp, and the
+  last one is valid now.

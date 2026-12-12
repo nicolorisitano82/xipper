@@ -1105,6 +1105,20 @@
   "Nel Secure Enclave, livello alto (non copiabile, Xipper 3.7)…": "Dans la Secure Enclave, niveau élevé (non copiable, Xipper 3.7)…",
   "Identità nel Secure Enclave": "Identité dans la Secure Enclave",
   "%@ (questo Mac)": "%@ (ce Mac)",
-  "L'identità nasce nel Secure Enclave di questo Mac e non ne esce mai: nessuno può copiarla, nemmeno tu. Chiunque può mandarti archivi con la sua chiave pubblica, ma solo questo Mac li apre: se il Mac si rompe, viene inizializzato o sostituito, quegli archivi non si aprono più con lei. Dai sempre anche un'altra chiave o una password per gli archivi importanti. ML-KEM-1024 + P-256 (post-quantum, livello alto); chi ti manda l'archivio deve avere Xipper 3.7 o successivo.": "L'identité naît dans la Secure Enclave de ce Mac et n'en sort jamais : personne ne peut la copier, pas même vous. Tout le monde peut vous envoyer des archives avec sa clé publique, mais seul ce Mac les ouvre : si le Mac tombe en panne, est réinitialisé ou remplacé, ces archives ne s'ouvrent plus avec elle. Pour les archives importantes, donnez toujours aussi une autre clé ou un mot de passe. ML-KEM-1024 + P-256 (post-quantique, niveau élevé) ; l'expéditeur doit avoir Xipper 3.7 ou ultérieur."
+  "L'identità nasce nel Secure Enclave di questo Mac e non ne esce mai: nessuno può copiarla, nemmeno tu. Chiunque può mandarti archivi con la sua chiave pubblica, ma solo questo Mac li apre: se il Mac si rompe, viene inizializzato o sostituito, quegli archivi non si aprono più con lei. Dai sempre anche un'altra chiave o una password per gli archivi importanti. ML-KEM-1024 + P-256 (post-quantum, livello alto); chi ti manda l'archivio deve avere Xipper 3.7 o successivo.": "L'identité naît dans la Secure Enclave de ce Mac et n'en sort jamais : personne ne peut la copier, pas même vous. Tout le monde peut vous envoyer des archives avec sa clé publique, mais seul ce Mac les ouvre : si le Mac tombe en panne, est réinitialisé ou remplacé, ces archives ne s'ouvrent plus avec elle. Pour les archives importantes, donnez toujours aussi une autre clé ou un mot de passe. ML-KEM-1024 + P-256 (post-quantique, niveau élevé) ; l'expéditeur doit avoir Xipper 3.7 ou ultérieur.",
+  "Prova d'esistenza": "Preuve d'existence",
+  "Registro %lld": "Registre %lld",
+  "Registro": "Registre",
+  "Valido": "Valide",
+  "Non valido": "Non valide",
+  "Da rinnovare entro il %@": "À renouveler avant le %@",
+  "Nessuna. Una marca temporale rinnovabile (RFC 4998), in un file accanto all'archivio, prova che esisteva già oggi, anche quando le firme e gli algoritmi di oggi non basteranno più.": "Aucune. Un horodatage renouvelable (RFC 4998), dans un fichier à côté de l'archive, prouve qu'elle existait déjà aujourd'hui, même quand les signatures et les algorithmes d'aujourd'hui ne suffiront plus.",
+  "Marca ora": "Horodater maintenant",
+  "Chiede una marca temporale per l'archivio com'è adesso": "Demande un horodatage de l'archive dans son état actuel",
+  "Rinnova": "Renouveler",
+  "Aggiunge una marca su quelle già presenti, prima che scada il certificato dell'autorità": "Ajoute un horodatage sur ceux déjà présents, avant que le certificat de l'autorité n'expire",
+  "Serve un'autorità di marcatura temporale: Impostazioni › Chiavi.": "Une autorité d'horodatage est nécessaire : Réglages › Clés.",
+  "Esisteva il %@": "Existait le %@",
+  "copre fino alla versione %lld di %lld": "couvre jusqu'à la version %lld sur %lld"
  }
 }

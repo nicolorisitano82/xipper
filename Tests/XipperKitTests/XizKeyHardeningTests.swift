@@ -220,8 +220,9 @@ struct XizKeyHardeningTests {
         for lang in Passphrase.Language.allCases {
             let list = try #require(Passphrase.wordList(lang))
             #expect(list.count == 7776 && Set(list).count == 7776)
-            let p = try #require(Passphrase.generate(words: 6, language: lang))
-            let words = p.split(separator: "-").map(String.init)
+            // Split on a space: four EFF words have a hyphen of their own ("t-shirt", "yo-yo"…).
+            let p = try #require(Passphrase.generate(words: 6, language: lang, separator: " "))
+            let words = p.split(separator: " ").map(String.init)
             #expect(words.count == 6 && words.allSatisfy(Set(list).contains))
             #expect(Passphrase.generate(words: 6, language: lang) != p)
         }
