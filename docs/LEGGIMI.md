@@ -1,4 +1,4 @@
-# Xipper 3.7
+# Xipper 3.8
 
 *Italiano · [English](README-USER.en.md)*
 
@@ -23,6 +23,7 @@ Xipper è un archiviatore per Mac con Apple Silicon (M1 o successivi) e **macOS 
 - **Estrai:** accanto all'archivio, oppure le voci scelte dove vuoi. Xipper non scrive mai fuori dalla destinazione, blocca le zip-bomb e mantiene la quarantena dei file scaricati.
 - **Modifica senza estrarre:** nel browser, tasto destro › **Rinomina…**, **Elimina**, **Aggiungi file…**, oppure trascina file nella tabella. Con ZIP, 7z e XIZ quello che non cambia non viene ricompresso (in un 7z solido si ricomprimono solo i blocchi toccati).
 - **Monta come volume:** pulsante **Monta** (o Finder › Xipper › Monta come volume). L'archivio compare in `/Volumes`, lo apri e lo modifichi nel Finder; quando lo espelli Xipper chiede se salvare le modifiche.
+- **Prova d'esistenza:** nell'inspector, **Marca ora** chiede una marca temporale per l'archivio (anche non firmato) e la salva accanto, in `nome.xiz.ers` (RFC 4998); **Rinnova** la tiene valida prima che scada il certificato dell'autorità. Serve un'autorità in **Impostazioni › Chiavi**. Conserva il file `.ers` insieme all'archivio.
 - **Verifica e ripara:** **Verifica** controlla l'integrità senza scrivere nulla. Con **Crea dati di recupero** (inspector) Xipper scrive file PAR2 accanto all'archivio; se un giorno l'archivio si danneggia, **Ripara** lo ricostruisce, anche quando dei dati sono stati spostati da un'inserzione o una cancellazione. Negli XIZ i dati di recupero possono stare dentro l'archivio (Impostazioni › Generali › Dati di recupero), con una verifica mensile facoltativa in background.
 - **Foto più piccole:** con Impostazioni › Formati › XIZ › «Foto JPEG più piccole» i JPEG occupano circa il 20% in meno e all'estrazione tornano identici byte per byte (archivi leggibili da Xipper 2.7 in poi).
 - **Tabelle più piccole:** con Impostazioni › Formati › XIZ › «Tabelle CSV più piccole» i file CSV, TSV e BED vengono compressi colonna per colonna con OpenZL: le tabelle di numeri occupano dal 10 al 30% in meno che al livello Massimo, si aprono più in fretta e all'estrazione tornano identiche byte per byte (archivi leggibili da Xipper 3.1 in poi; da riga di comando `xipper create --tables`).

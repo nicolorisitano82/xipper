@@ -1,8 +1,8 @@
-# Xipper 3.7 User Manual
+# Xipper 3.8 User Manual
 
 Xipper is an archiver for Macs with Apple silicon (M1 or later) running macOS 26 or later. It creates, opens, verifies, repairs and extracts archives, edits them in place, mounts them as volumes and converts between formats. XIZ, its own format, adds features ordinary archives lack: signed history, per-folder access, post-quantum keys, recovery data inside the archive and lossless recompression of photos, documents, tables and AI models.
 
-This manual covers the app, the Finder integration and the `xipper` command. It describes version 3.7.0 (11 December 2026).
+This manual covers the app, the Finder integration and the `xipper` command. It describes version 3.8.0 (12 December 2026).
 
 ## Contents
 
@@ -22,6 +22,11 @@ This manual covers the app, the Finder integration and the `xipper` command. It 
 | [12. Settings reference](12-settings.md) | Every setting, tab by tab |
 | [13. Limits, troubleshooting and help](13-troubleshooting.md) | Known limits, common problems, reading XIZ without Xipper, reporting a problem |
 | [14. Signed documents](14-signed-documents.md) | Verifying `.p7m`, signed PDFs and ASiC, qualified or not, revocation; signing `.p7m` with a certificate or a smart card |
+
+## What's new in 3.8
+
+- **Renewable proof of existence.** **Proof of Existence** in the inspector time-stamps an archive (any file, signed or not) in an RFC 4998 evidence record next to it, `name.xiz.ers`, and **Renew** keeps the proof alive before the authority's certificate expires, or with a stronger hash: the record keeps proving the date of the first time-stamp after today's algorithms weaken. An XIZ archive changed later keeps its old record, which says which versions it covers. From the command line: `xipper ers stamp | renew | verify`. See [XIZ](06-xiz.md#renewable-proof-of-existence).
+- **Stricter ZIP reading.** Every type of ambiguous ZIP described by the ZipDiff study (USENIX Security 2025), one that different programs read as different files, is now refused instead of read one way: conflicting sizes, names or encryption, folders with content, the same path spelled differently (`./a` and `a`), hidden entries, misplaced end records. Ordinary ZIP files, Office documents, EPUB and JAR files open as before.
 
 ## What's new in 3.7
 

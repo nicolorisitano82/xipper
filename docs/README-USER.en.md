@@ -1,4 +1,4 @@
-# Xipper 3.7
+# Xipper 3.8
 
 *[Italiano](LEGGIMI.md) · English*
 
@@ -23,6 +23,7 @@ Xipper is an archiver for Macs with Apple Silicon (M1 or later) running **macOS 
 - **Extract:** next to the archive, or chosen entries anywhere. Xipper never writes outside the destination, blocks zip bombs and keeps the quarantine of downloaded files.
 - **Edit without extracting:** in the browser, right-click › **Rename…**, **Delete**, **Add Files…**, or drop files on the table. ZIP, 7z and XIZ keep what does not change as it is, without recompressing it (in a solid 7z, only the blocks you touch are compressed again).
 - **Mount as a volume:** the **Mount** button (or Finder › Xipper › Mount as a Volume). The archive appears in `/Volumes`; open and edit it in the Finder, and when you eject it Xipper asks whether to save the changes.
+- **Proof of existence:** in the inspector, **Time-Stamp Now** asks for a time-stamp of the archive (signed or not) and keeps it next to it, in `name.xiz.ers` (RFC 4998); **Renew** keeps it valid before the authority's certificate expires. It needs an authority in **Settings › Keys**. Keep the `.ers` file with the archive.
 - **Verify and repair:** **Verify** checks integrity without writing anything. **Create Recovery Data** (inspector) writes PAR2 files next to the archive; if the archive ever gets damaged, **Repair** rebuilds it, even when data was shifted by an insertion or a deletion. In XIZ archives the recovery data can live inside the archive (Settings › General › Recovery Data), with an optional monthly background check.
 - **Smaller photos:** with Settings › Formats › XIZ › «Smaller JPEG photos», JPEG files take about 20% less space and extract identical byte for byte (archives readable by Xipper 2.7 and later).
 - **Smaller tables:** with Settings › Formats › XIZ › «Smaller CSV Tables» CSV, TSV and BED files are compressed column by column with OpenZL: tables of numbers take 10 to 30% less space than at the Maximum level, open faster and extract identical byte for byte (archives readable by Xipper 3.1 and later; from the command line `xipper create --tables`).
