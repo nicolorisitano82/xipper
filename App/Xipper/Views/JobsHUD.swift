@@ -79,7 +79,6 @@ struct JobsHUD: View {
 private struct JobCapsule: View {
     @Bindable var job: Job
     @Environment(JobCenter.self) private var center
-    @State private var askPassword = false
     @State private var showReport = false
     @Environment(\.openWindow) private var openWindow
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -131,13 +130,6 @@ private struct JobCapsule: View {
         .frame(width: 364)
         .contextMenu {
             Button("Copia come comando", systemImage: "terminal") { job.copyShellCommand() }
-        }
-        .sheet(isPresented: $askPassword) {
-            if case let .needsPassword(wrong) = job.state {
-                PasswordSheet(mode: .open(wrong: wrong), archiveName: job.title) { pw, remember in
-                    if let pw { center.retry(job, password: pw, remember: remember) }
-                }
-            }
         }
         .sheet(isPresented: $showReport) { ReportSheet(job: job) }
     }
@@ -202,7 +194,7 @@ private struct JobCapsule: View {
         case .cancelled:
             dismiss
         case .needsPassword:
-            Button("Password…") { askPassword = true }.buttonStyle(.glass)
+            Button("Password…") { PasswordPrompt.ask(for: job) }.buttonStyle(.glass)
             dismiss
         case .needsOverride:
             Button("Opzioni…") {

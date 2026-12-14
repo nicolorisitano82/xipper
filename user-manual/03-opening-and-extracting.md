@@ -35,7 +35,7 @@ The inspector describes the archive or the selection:
 
 ### Encrypted archives
 
-When an archive needs a password, Xipper asks for it.
+When an archive needs a password, Xipper asks for it. An extraction that stops for a password, even one started from the Finder, opens a **Password Required** window in front of everything; if you close it, **Password…** in the jobs panel brings it back.
 - **Saved passwords:** with **Settings › Security**, it can keep them in the Keychain and require Touch ID to use them.
 - **7z and XIZ with encrypted names** show nothing until the password is given.
 - **XIZ archives for public keys** open with your identities from the Keychain ([chapter 7](07-keys.md)).

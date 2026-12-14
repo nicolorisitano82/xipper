@@ -248,10 +248,14 @@ final class JobCenter {
     }
 
     func remove(_ job: Job) {
+        PasswordPrompt.close(job.id)
         jobs.removeAll { $0.id == job.id }
         jobsChanged()
     }
-    func clearFinished() { jobs.removeAll { !$0.isRunning } }
+    func clearFinished() {
+        for job in jobs where !job.isRunning { PasswordPrompt.close(job.id) }
+        jobs.removeAll { !$0.isRunning }
+    }
 
     /// A job that ended well leaves the floating HUD (no Xipper window open, e.g. a Finder action)
     /// after a few seconds, as a notification does; failures and jobs that need the user stay.
@@ -536,12 +540,17 @@ extension Job {
                     Task {
                         if let pw = await PasswordVault.password(for: archive) {
                             JobCenter.shared.retry(self, password: pw, fromVault: true)
+                        } else {
+                            PasswordPrompt.ask(for: self)  // Touch ID cancelled: type it
                         }
                     }
+                } else {
+                    Task { PasswordPrompt.ask(for: self) }
                 }
             case .wrongPassword?:
                 if passwordFromVault, let archive { PasswordVault.remove(for: archive) }
                 state = .needsPassword(wrong: true)
+                Task { PasswordPrompt.ask(for: self) }
             case .limitExceeded? where capBytes != nil:
                 state = .failed(String(localized: "Estrazione fermata al limite di \(capBytes!.byteText): i dati scritti sono stati eliminati"))
             case let .limitExceeded(m)?:
